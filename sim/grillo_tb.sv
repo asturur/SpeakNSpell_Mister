@@ -5,8 +5,8 @@ wire [143:0] digits;
 wire powered;
 always #1 clk = ~clk;
 grillo dut (
-	.clk(clk), .reset(reset), .pad(8'd0), .focus(), .pressed(), .ps2_key(ps2), .patent_filter(1'b0), .powered(powered),
-	.digits(digits), .download(download), .wr(1'b0), .addr(27'd0), .data(8'd0)
+	.english(), .clk(clk), .reset(reset), .pad(8'd0), .focus(), .pressed(), .ps2_key(ps2), .patent_filter(1'b0), .powered(powered),
+	.digits(digits), .cart_download(1'b0), .download(download), .wr(1'b0), .addr(27'd0), .data(8'd0)
 );
 
 task send_key(input [8:0] code, input bit down);

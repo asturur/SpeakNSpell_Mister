@@ -16,13 +16,16 @@ FONT = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ", [
     "3f4040403f", "1f2040201f", "3f4030403f", "6314081463", "0708700807",
     "6151494543",
 ]))
-FONT.update({"?": "0201510906", "'": "0503", "#": "147f147f14"})
+FONT.update({"&": "3655492250", " ": "0000", "?": "0201510906", "'": "0503", "#": "147f147f14"})
 SMALL = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ", [
     "1e051e","1f150a","0e1111","1f110e","1f1511","1f0501","0e111d","1f041f",
     "1f","08100f","1f041b","1f1010","1f021f","1f02081f","0e110e","1f0502",
     "0e191e","1f051a","121509","011f01","0f100f","071807","1f081f","1b041b",
     "031c03","191513",
 ]))
+
+SMALL[" "] = "00"
+US_LABELS = ["OFF", "GO", "REPLAY", "REPEAT", "CLUE", "MYSTERY", "CODE", "LETTER", "SAY IT", "SPELL"]
 
 INK = "201d34"
 CREAM = "fff6da"
@@ -64,7 +67,7 @@ def sprite(x, y, rows, colors):
                 canvas[y+j][x+i] = colors[ch]
 
 
-def header():
+def header(english):
     # Moulded red housing and two slotted speaker grilles.
     box(0, 0, 320, HEIGHT, "891b30", 9)
     box(1, 0, 318, HEIGHT-3, "b02031", 8)
@@ -77,29 +80,33 @@ def header():
             box(x, 7+j*4, 64, 3, "9e1d30", 1)
             box(x+1, 7+j*4, 62, 2, "551c2a", 1)
 
-    # Custom lettering for the lowercase wordmark.
-    logo = [
-        ".................##.##.##.......",
-        "....................##.##.......",
-        ".######.######...##.##.##..#####.",
-        "##...##.##...##..##.##.##.##...##",
-        "##...##.##.......##.##.##.##...##",
-        ".######.##.......##.##.##..#####.",
-        ".....##.........................",
-        ".#####..........................",
-    ]
-    for offset, color in [(1,"9e1d30"), (0,LEMON)]:
-        for j, line in enumerate(logo):
-            for i, bit in enumerate(line):
-                if bit == "#":
-                    box(104+2*i+offset, 5+2*j+offset, 2, 2, color)
-    text(197, 15, "PARLANTE", "9e1d30")
-    text(197, 14, "PARLANTE", CREAM)
-    for x in (94, 225):
-        box(x-2, 12, 5, 1, LEMON)
-        box(x, 10, 1, 5, LEMON)
+    if english:
+        text(161, 14, "SPEAK & SPELL", "9e1d30", 2)
+        text(160, 13, "SPEAK & SPELL", LEMON, 2)
+    else:
+        # Custom lettering for the lowercase wordmark.
+        logo = [
+            ".................##.##.##.......",
+            "....................##.##.......",
+            ".######.######...##.##.##..#####.",
+            "##...##.##...##..##.##.##.##...##",
+            "##...##.##.......##.##.##.##...##",
+            ".######.##.......##.##.##..#####.",
+            ".....##.........................",
+            ".#####..........................",
+        ]
+        for offset, color in [(1,"9e1d30"), (0,LEMON)]:
+            for j, line in enumerate(logo):
+                for i, bit in enumerate(line):
+                    if bit == "#":
+                        box(104+2*i+offset, 5+2*j+offset, 2, 2, color)
+        text(197, 15, "PARLANTE", "9e1d30")
+        text(197, 14, "PARLANTE", CREAM)
+        for x in (94, 225):
+            box(x-2, 12, 5, 1, LEMON)
+            box(x, 10, 1, 5, LEMON)
 
-    # Recessed glass. All nine digits are added live by the FPGA.
+    # Recessed glass. The digits are added live by the FPGA.
     box(9, 26, 302, 56, "ff7660", 9)
     box(9, 24, 302, 57, "a32030", 9)
     box(10, 25, 300, 55, "271c2c", 8)
@@ -155,7 +162,7 @@ def icon(cx, cy, name):
         text(cx,cy,{"APOSTROFO":"'","MODULI":"#","CANCELLA":"X"}.get(name,name),CREAM,2)
 
 
-def keyboard():
+def keyboard(english):
     box(5, 83, 310, 129, "a32030", 12)
     box(6, 83, 308, 127, "72b12c", 11)
     box(7, 83, 306, 125, LEMON, 10)
@@ -173,7 +180,7 @@ def keyboard():
     for i, name in enumerate(NAMES):
         x, y = key_origin(i)
         if i < 10:
-            text(x+12,y-6,name,INK,small=True)
+            text(x+12,y-6,US_LABELS[i] if english else name,INK,small=True)
         style = 'red' if i == 0 or i >= 36 else 'green' if i == 9 else 'gold' if i < 10 else 'blue'
         rim, shadow, shine, face = colors[style]
         box(x,y+1,25,22,"b84b26",3)
@@ -185,14 +192,20 @@ def keyboard():
 
 
 def build():
-    header()
-    keyboard()
-    palette = sorted({c for line in canvas for c in line})
+    header(False)
+    keyboard(False)
+    italian = [row[:] for row in canvas]
+    header(True)
+    keyboard(True)
+    # Only the heading and top legends differ. Share all lower rows.
+    assert italian[100:] == canvas[100:]
+    palette = sorted({c for line in italian + canvas for c in line})
     tiles, layout = {}, []
-    for y in range(0,HEIGHT,4):
-        for x in range(0,WIDTH,4):
-            tile = tuple(palette.index(c) for line in canvas[y:y+4] for c in line[x:x+4])
-            layout.append(tiles.setdefault(tile,len(tiles)))
+    for panel in (italian, canvas[:100]):
+        for y in range(0,len(panel),4):
+            for x in range(0,WIDTH,4):
+                tile = tuple(palette.index(c) for line in panel[y:y+4] for c in line[x:x+4])
+                layout.append(tiles.setdefault(tile,len(tiles)))
     assert len(tiles) <= 1024 and len(palette) <= 64
     print(f"{len(tiles)} tiles, {len(palette)} colors")
     # Fixed ROM depths leave room for edits without changing the RTL.
@@ -203,7 +216,7 @@ def build():
         "map": (3,layout),
         "tiles": (2,pixels),
         "palette": (6,[int(c,16) for c in palette]),
-        "segments": (2,list(segment_stencil())),
+        "segments": (2,list(segment_stencil()) + list(segment_stencil(True))),
     }
 
 

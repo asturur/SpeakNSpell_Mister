@@ -6,17 +6,19 @@ wire [5:0] focus;
 reg [26:0] addr = 0;
 reg [7:0] data;
 wire [143:0] digits;
-wire powered;
+wire powered, english;
+bit us;
+integer size;
 reg patent_filter = 0, selected = 0;
 wire signed [15:0] audio;
 always #1 clk = ~clk;
 grillo dut (
-	.clk(clk), .reset(reset), .pad(pad), .focus(focus), .pressed(), .ps2_key(ps2), .patent_filter(patent_filter), .powered(powered),
-	.digits(digits), .download(download), .wr(wr), .addr(addr), .data(data), .audio(audio)
+	.clk(clk), .reset(reset), .pad(pad), .focus(focus), .pressed(), .ps2_key(ps2), .patent_filter(patent_filter), .powered(powered), .english(english),
+	.digits(digits), .cart_download(1'b0), .download(download), .wr(wr), .addr(addr), .data(data), .audio(audio)
 );
 integer fd, pcm, patent_pcm, i;
 string path;
-reg [7:0] image [0:22911];
+reg [7:0] image [0:39295];
 integer samples = 0;
 integer transfers = 0;
 integer voice = 0;
@@ -38,12 +40,15 @@ always @(posedge clk) begin
 	end
 end
 
-localparam [143:0] PROMPT = 144'h0000_00f7_0000_0309_1430_0309_20f3_0039_00ed;
+// R8 is disconnected on the eight-digit US panel.
+wire [143:0] visible = {us ? 16'd0 : digits[143:128], digits[127:0]};
+wire [143:0] prompt = us ? 144'h0000_00f7_0000_0000_0038_0038_00f9_00f3_00ed :
+                           144'h0000_00f7_0000_0309_1430_0309_20f3_0039_00ed;
 task load(input bit corrupt);
 	begin
 		download = 1;
 		repeat (3) @(negedge clk);
-		for (i = 0; i < 22912; i = i+1) begin
+		for (i = 0; i < size; i = i+1) begin
 			wr = 1;
 			addr = i[26:0];
 			data = image[i] ^ {7'd0,corrupt && i == 16384};
@@ -54,7 +59,7 @@ task load(input bit corrupt);
 		download = 0;
 		@(negedge clk);
 		while (!dut.done) @(negedge clk);
-		if (dut.firmware !== !corrupt) $fatal(1,"Firmware verification");
+		if (dut.firmware !== !corrupt || english !== (us && !corrupt)) $fatal(1,"Firmware verification");
 	end
 endtask
 
@@ -79,8 +84,10 @@ endtask
 
 initial begin
 	if (!$value$plusargs("image=%s",path)) $fatal(1,"expected +image=...");
+	us = $test$plusargs("english");
+	size = us ? 39296 : 22912;
 	fd = $fopen(path,"rb");
-	if (fd == 0 || $fread(image,fd) != 22912) $fatal(1,"bad image");
+	if (fd == 0 || $fread(image,fd) != size) $fatal(1,"bad image");
 	$fclose(fd);
 	if ($value$plusargs("pcm=%s",path)) pcm = $fopen(path,"wb");
 	if ($value$plusargs("patent_pcm=%s",path)) patent_pcm = $fopen(path,"wb");
@@ -92,7 +99,7 @@ initial begin
 	patent_filter = 1;
 	if (dut.use_patent) $fatal(1,"unexpected initial filter");
 	while (samples < 12000) @(negedge clk);
-	if (digits !== PROMPT || voice < 4000) $fatal(1,"SCRIVI A or startup speech");
+	if (visible !== prompt || voice < 4000) $fatal(1,"boot prompt or startup speech");
 	select_key(1); // Via
 	while (samples < 16000) @(negedge clk);
 	patent_filter = 0;
@@ -113,14 +120,14 @@ initial begin
 	press(9'h006); // Stop
 	if (powered || digits !== 0 || audio !== 0) $fatal(1,"Stop");
 	select_key(9); // Scrivi
-	if (!powered || digits !== PROMPT) $fatal(1,"Scrivi %h",digits);
+	if (!powered || visible !== prompt) $fatal(1,"Scrivi %h",digits);
 	reset = 1;
 	repeat (8) @(negedge clk);
 	reset = 0;
 	repeat (4000000) @(negedge clk);
-	if (digits !== PROMPT) $fatal(1,"OSD reset");
-	$display("PASS image CRC, Italian boot, pad Via, both filters, pad B, PS/2 Stop, pad Scrivi and reset");
+	if (visible !== prompt) $fatal(1,"OSD reset");
+	$display("PASS image CRC, boot, pad Via, both filters, pad B, PS/2 Stop, pad Scrivi and reset");
 	$finish;
 end
-initial #460000000 $fatal(1,"firmware timeout");
+initial #600000000 $fatal(1,"firmware timeout");
 endmodule

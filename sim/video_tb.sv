@@ -1,5 +1,7 @@
 module video_tb;
 reg clk = 0;
+reg english = 0;
+integer left = 25, stencil_base = 0;
 reg [143:0] digits = {9{16'hffff}};
 reg [5:0] focus = 1;
 reg [39:0] pressed = 40'b1 << 11;
@@ -7,7 +9,7 @@ wire ce, hs, vs, hb, vb;
 wire [23:0] rgb;
 always #1 clk = ~clk;
 vfd_video dut (
-	.clk(clk), .digits(digits),
+	.clk(clk), .digits(digits), .english(english),
 	.focus(focus), .pressed(pressed),
 	.ce_pix(ce), .hs(hs), .vs(vs), .hblank(hb), .vblank(vb), .rgb(rgb)
 );
@@ -19,10 +21,10 @@ always @(posedge clk) if (dut.tick && dut.active) begin
 	sx = dut.h;
 	sy = dut.y;
 	if (dut.CAP_INSET != 2) $fatal(1,"key inset changed");
-	if (dut.glass !== (sx >= 25 && sx < 295 && sy >= 33 && sy < 73))
+	if (dut.glass !== (sx >= left && sx < 320-left && sy >= 33 && sy < 73))
 		$fatal(1,"VFD rectangle moved");
-	if (dut.glass && (dut.digit !== (sx-25)/30 ||
-	    dut.stencil_addr !== (sy-33)*30 + (sx-25)%30))
+	if (dut.glass && (dut.digit !== (sx-left)/30 ||
+	    dut.stencil_addr !== stencil_base + (sy-33)*30 + (sx-left)%30))
 		$fatal(1,"VFD pitch at %d,%d",sx,sy);
 	if (dut.keypad !== (sx >= 15 && sx < 305 && sy >= 99 && sy < 203))
 		$fatal(1,"keypad rectangle moved");
@@ -58,8 +60,8 @@ task frame;
 					if (capture == 0 && y == 132 && x == 25 && rgb !== dut.base)
 						$fatal(1,"unselected A");
 					if (capture != 0) $fwrite(capture,"%c%c%c",rgb[23:16],rgb[15:8],rgb[7:0]);
-					if (x >= 25 && x < 55 && y >= 33 && y < 73 && dut.lit3 && dut.level3 >= 4)
-						seen[dut.segments[(y-33)*30+x-25][3:0]] = 1;
+					if (x >= left && x < left+30 && y >= 33 && y < 73 && dut.lit3 && dut.level3 >= 4)
+						seen[dut.segments[stencil_base+(y-33)*30+x-left][3:0]] = 1;
 				end
 			end
 		if (capture == 0 && seen !== 16'hffff) $fatal(1,"missing segments %h",seen);
@@ -70,6 +72,7 @@ endtask
 initial begin
 	wait (dut.y == 1);
 	if (capture == 0) begin
+		english = 1;
 		digits = 0;
 		focus = 39;
 		pressed = 0;
@@ -81,18 +84,27 @@ initial begin
 end
 
 initial begin
+	if ($test$plusargs("english")) begin
+		english = 1;
+		left = 40;
+		stencil_base = 1200;
+	end
 	if ($value$plusargs("rgb=%s",path)) begin
 		capture = $fopen(path,"wb");
 		if (capture == 0) $fatal(1,"capture open failed");
 		if (!$value$plusargs("digits=%h",digits))
-			digits = 144'h0000_00f7_0000_0309_1430_0309_20f3_0039_00ed;
+			digits = english ? 144'h0000_00f7_0000_0000_0038_0038_00f9_00f3_00ed :
+			                   144'h0000_00f7_0000_0309_1430_0309_20f3_0039_00ed;
 		if (!$value$plusargs("focus=%d",focus)) focus = 1;
 		if (!$value$plusargs("pressed=%h",pressed)) pressed = 0;
 	end
 	frame();
 	if (capture != 0) $fclose(capture);
 	else begin
-		$display("PASS 320x224 panel, fixed 9 grids and 40 keys, inverted cursor and all 16 segments");
+		left = 40;
+		stencil_base = 1200;
+		frame();
+		$display("PASS 320x224 panels, fixed 9/8 grids and 40 keys, inverted cursor and all 16 segments");
 	end
 	$finish;
 end

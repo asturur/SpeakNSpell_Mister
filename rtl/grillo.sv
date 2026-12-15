@@ -8,12 +8,13 @@ module grillo (
 	input    [7:0] pad,
 	output   [5:0] focus,
 	output  [39:0] pressed,
-	input          download,
+	input          download, cart_download,
 	input          wr,
 	input   [26:0] addr,
 	input    [7:0] data,
 	output [143:0] digits,
 	output signed [15:0] audio,
+	output         english,
 	output reg     powered
 );
 
@@ -36,7 +37,7 @@ always @(posedge clk)
 
 wire [39:0] pad_keys;
 grillo_pad navigator (
-	.clk(clk), .reset(reset), .ms_tick(ms_tick), .powered(powered),
+	.clk(clk), .reset(reset || download || cart_download), .ms_tick(ms_tick), .powered(powered),
 	.pad(pad), .focus(focus), .held(pad_keys)
 );
 
@@ -50,13 +51,13 @@ wire busy, done, valid, firmware;
 wire m0, m1, serial, pdc;
 wire [3:0] rom_add, ctl, ctl_in;
 wire [15:0] cpu_r, cpu_o, test_r, test_o;
-wire run = firmware && powered && !reset && !download;
+wire run = firmware && powered && !reset && !download && !cart_download;
 assign r = firmware ? cpu_r : test_r;
 assign o = firmware ? cpu_o : test_o;
 
 tms0270 cpu (
 	.clk(clk), .reset(!run), .ce(ce_320k),
-	.wr(download && wr), .addr(addr[14:0]), .data(data),
+	.wr(download && wr && addr < 27'h5980), .addr(addr[14:0]), .data(data),
 	.k(k), .r(cpu_r), .o(cpu_o), .ctl(ctl), .pdc(pdc), .ctl_in(ctl_in)
 );
 
@@ -69,6 +70,7 @@ always @(posedge clk)
 
 wire signed [15:0] pcm, patent_pcm;
 cd2801 speech (
+	.tmc0281(english),
 	.clk(clk), .reset(!run), .ce_sample(ce_sample),
 	.ctl(ctl), .pdc(pdc), .ctl_out(ctl_in),
 	.m0(m0), .m1(m1), .rom_add(rom_add), .data_bit(serial),
@@ -82,9 +84,9 @@ assign audio = !run ? 16'sd0 : use_patent ? patent_pcm : pcm;
 
 grillo_vsm voice_memory (
 	.clk(clk), .reset(reset), .ce_160k(ce_160k),
-	.download(download), .wr(wr), .addr(addr), .data(data),
+	.download(download), .cart_download(cart_download), .wr(wr), .addr(addr), .data(data),
 	.m0(m0), .m1(m1), .rom_add(rom_add), .serial(serial),
-	.busy(busy), .done(done), .valid(valid), .firmware(firmware)
+	.busy(busy), .done(done), .valid(valid), .firmware(firmware), .english(english)
 );
 
 // Use the diagnostic while waiting for a verified firmware image.
@@ -98,7 +100,7 @@ grillo_test diagnostic (
 reg last_r13;
 always @(posedge clk) begin
 	last_r13 <= r[13] && !busy && !done && !reset;
-	if (reset || vss[4] || download) powered <= 1;
+	if (reset || vss[4] || download || cart_download) powered <= 1;
 	else if (last_r13 && !r[13]) powered <= 0;
 end
 
@@ -129,7 +131,7 @@ generate
 			if (!run || refresh) lit <= 0;
 			else if (r[i]) lit <= lit | segments;
 
-			if (reset || !powered || done) held <= 0;
+			if (reset || !powered || done || cart_download) held <= 0;
 			else if (!firmware && r[i]) held <= segments;
 			else if (refresh) held <= filament ? lit : 0;
 		end

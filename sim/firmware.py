@@ -1,4 +1,4 @@
-"""Run the Italian firmware on the board RTL and optionally compare MAME audio."""
+"""Run Speak & Spell firmware on the board RTL and optionally compare MAME audio."""
 import argparse
 import os
 import math
@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def compare(work, mame, rompath, audio):
+def compare(work, mame, rompath, audio, model):
     # The word depends on the scan that observes Via. Schedule its input
     # one video frame ahead of the RTL press at 1.5 s (MAME 0.288).
     (work / "via.lua").write_text("""
@@ -25,7 +25,7 @@ subscribe = emu.add_machine_frame_notifier(function()
 end)
 """)
     subprocess.run([
-        mame.resolve(), "snspellit", "-noreadconfig", "-rompath", rompath.resolve(),
+        mame.resolve(), model, "-noreadconfig", "-rompath", rompath.resolve(),
         "-video", "none", "-sound", "none", "-wavwrite", "reference.wav",
         "-samplerate", "8000", "-nothrottle", "-seconds_to_run", "7",
         "-keyboardprovider", "none", "-skip_gameinfo", "-autoboot_delay", "0",
@@ -47,6 +47,7 @@ end)
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--model", default="snspellit", choices=("snspellit", "snspell", "snspellua", "snspelluk"))
     parser.add_argument("--rompath", type=Path, default=Path.home() / ".mame/roms-local")
     parser.add_argument("--mame", type=Path, help="compare against a MAME 0.288 executable")
     parser.add_argument("--wav", type=Path, help="save the MAME-compatible RTL speech")
@@ -60,7 +61,7 @@ def main():
         work = Path(temp)
         image = work / "Grillo.bin"
         subprocess.run([sys.executable, ROOT / "tools/pack_rom.py", "--rompath", args.rompath,
-                        "-o", image], check=True)
+                        "--model", args.model, "-o", image], check=True)
         subprocess.run([
             "verilator", "--binary", "--timing", "-j", "4", "-CFLAGS", "-std=c++20",
             "-MAKEFLAGS", "PYTHON3=python3", "--Mdir", work / "obj", "--top-module",
@@ -70,6 +71,8 @@ def main():
         patent = work / "patent.pcm"
         command = [work / "obj/Vfirmware_tb", f"+image={image}", f"+pcm={recording}",
                    f"+patent_pcm={patent}"]
+        if args.model != "snspellit":
+            command.append("+english")
         if args.trace:
             command.append("+trace")
         subprocess.run(command, cwd=work, check=True)
@@ -97,7 +100,7 @@ def main():
                     out.setparams((1, 2, 8000, 0, "NONE", ""))
                     out.writeframes(data)
         if args.mame:
-            compare(work, args.mame, args.rompath, audio)
+            compare(work, args.mame, args.rompath, audio, args.model)
 
 
 if __name__ == "__main__":

@@ -41,6 +41,8 @@ c5_pin_model_dump.txt
 # Local ROM images and simulation output
 /roms/
 snspell*.zip
+snspell*.7z
+/snspell*/
 *.vsm
 *.bin
 *.vcd

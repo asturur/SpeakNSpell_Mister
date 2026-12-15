@@ -3,7 +3,7 @@
 //  Port of MAME src/devices/sound/tms5110.cpp (license:BSD-3-Clause, copyright-holders: Frank Palazzolo,
 //  Jarek Burczynski, Aaron Giles, Jonathan Gevaryahu, Couriersud)
 
-//  Adapted for CD2801 with bidirectional CTL and TMS6100 transactions.
+//  Adapted for CD2801 and TMC0281 with bidirectional CTL and TMS6100 transactions.
 //  Coefficients from MAME tms5110r.hxx (BSD-3-Clause, Frank Palazzolo,
 //  Couriersud, Jonathan Gevaryahu). See LICENSE in this directory.
 
@@ -12,6 +12,7 @@ module cd2801 #(parameter BIT_WAIT = 4)
     input                    clk,
     input                    reset,
     input                    ce_sample,
+    input                    tmc0281,
     input              [3:0] ctl,
     input                    pdc,
     output reg               m0,
@@ -26,7 +27,13 @@ module cd2801 #(parameter BIT_WAIT = 4)
 );
 
 function automatic [7:0] energy_tab(input [3:0] i);
-    case (i)
+    if (tmc0281) case (i)
+        0: energy_tab = 0;  1: energy_tab = 0;  2: energy_tab = 1;  3: energy_tab = 1;
+        4: energy_tab = 2;  5: energy_tab = 3;  6: energy_tab = 5;  7: energy_tab = 7;
+        8: energy_tab = 10;  9: energy_tab = 15;  10: energy_tab = 21;  11: energy_tab = 30;
+        12: energy_tab = 43;  13: energy_tab = 61;  14: energy_tab = 86;  default: energy_tab = 0;
+    endcase
+    else case (i)
         0: energy_tab = 0;   1: energy_tab = 1;   2: energy_tab = 2;   3: energy_tab = 3;
         4: energy_tab = 4;   5: energy_tab = 6;   6: energy_tab = 8;   7: energy_tab = 11;
         8: energy_tab = 16;  9: energy_tab = 23;  10: energy_tab = 33; 11: energy_tab = 47;
@@ -48,7 +55,71 @@ function automatic [7:0] pitch_tab(input [4:0] i);
 endfunction
 
 function automatic signed [9:0] k_tab(input [3:0] k, input [4:0] i);
-    case (k)
+    if (tmc0281) case (k)
+    0: case (i)
+        0: k_tab = -501;  1: k_tab = -497;  2: k_tab = -493;  3: k_tab = -488;
+        4: k_tab = -480;  5: k_tab = -471;  6: k_tab = -460;  7: k_tab = -446;
+        8: k_tab = -427;  9: k_tab = -405;  10: k_tab = -378;  11: k_tab = -344;
+        12: k_tab = -305;  13: k_tab = -259;  14: k_tab = -206;  15: k_tab = -148;
+        16: k_tab = -86;  17: k_tab = -21;  18: k_tab = 45;  19: k_tab = 110;
+        20: k_tab = 171;  21: k_tab = 227;  22: k_tab = 277;  23: k_tab = 320;
+        24: k_tab = 357;  25: k_tab = 388;  26: k_tab = 413;  27: k_tab = 434;
+        28: k_tab = 451;  29: k_tab = 464;  30: k_tab = 474;  default: k_tab = 498;
+       endcase
+    1: case (i)
+        0: k_tab = -349;  1: k_tab = -328;  2: k_tab = -305;  3: k_tab = -280;
+        4: k_tab = -252;  5: k_tab = -223;  6: k_tab = -192;  7: k_tab = -158;
+        8: k_tab = -124;  9: k_tab = -88;  10: k_tab = -51;  11: k_tab = -14;
+        12: k_tab = 23;  13: k_tab = 60;  14: k_tab = 97;  15: k_tab = 133;
+        16: k_tab = 167;  17: k_tab = 199;  18: k_tab = 230;  19: k_tab = 259;
+        20: k_tab = 286;  21: k_tab = 310;  22: k_tab = 333;  23: k_tab = 354;
+        24: k_tab = 372;  25: k_tab = 389;  26: k_tab = 404;  27: k_tab = 417;
+        28: k_tab = 429;  29: k_tab = 439;  30: k_tab = 449;  default: k_tab = 506;
+       endcase
+    2: case (i[3:0])
+        0: k_tab = -397;  1: k_tab = -365;  2: k_tab = -327;  3: k_tab = -282;
+        4: k_tab = -229;  5: k_tab = -170;  6: k_tab = -104;  7: k_tab = -36;
+        8: k_tab = 35;  9: k_tab = 104;  10: k_tab = 169;  11: k_tab = 228;
+        12: k_tab = 281;  13: k_tab = 326;  14: k_tab = 364;  default: k_tab = 396;
+       endcase
+    3: case (i[3:0])
+        0: k_tab = -369;  1: k_tab = -334;  2: k_tab = -293;  3: k_tab = -245;
+        4: k_tab = -191;  5: k_tab = -131;  6: k_tab = -67;  7: k_tab = -1;
+        8: k_tab = 64;  9: k_tab = 128;  10: k_tab = 188;  11: k_tab = 243;
+        12: k_tab = 291;  13: k_tab = 332;  14: k_tab = 367;  default: k_tab = 397;
+       endcase
+    4: case (i[3:0])
+        0: k_tab = -319;  1: k_tab = -286;  2: k_tab = -250;  3: k_tab = -211;
+        4: k_tab = -168;  5: k_tab = -122;  6: k_tab = -74;  7: k_tab = -25;
+        8: k_tab = 24;  9: k_tab = 73;  10: k_tab = 121;  11: k_tab = 167;
+        12: k_tab = 210;  13: k_tab = 249;  14: k_tab = 285;  default: k_tab = 318;
+       endcase
+    5: case (i[3:0])
+        0: k_tab = -290;  1: k_tab = -252;  2: k_tab = -209;  3: k_tab = -163;
+        4: k_tab = -114;  5: k_tab = -62;  6: k_tab = -9;  7: k_tab = 44;
+        8: k_tab = 97;  9: k_tab = 147;  10: k_tab = 194;  11: k_tab = 238;
+        12: k_tab = 278;  13: k_tab = 313;  14: k_tab = 344;  default: k_tab = 371;
+       endcase
+    6: case (i[3:0])
+        0: k_tab = -291;  1: k_tab = -256;  2: k_tab = -216;  3: k_tab = -174;
+        4: k_tab = -128;  5: k_tab = -80;  6: k_tab = -31;  7: k_tab = 19;
+        8: k_tab = 69;  9: k_tab = 117;  10: k_tab = 163;  11: k_tab = 206;
+        12: k_tab = 246;  13: k_tab = 283;  14: k_tab = 316;  default: k_tab = 345;
+       endcase
+    7: case (i[2:0])
+        0: k_tab = -218;  1: k_tab = -133;  2: k_tab = -38;  3: k_tab = 59;
+        4: k_tab = 152;  5: k_tab = 235;  6: k_tab = 305;  default: k_tab = 361;
+       endcase
+    8: case (i[2:0])
+        0: k_tab = -226;  1: k_tab = -157;  2: k_tab = -82;  3: k_tab = -3;
+        4: k_tab = 76;  5: k_tab = 151;  6: k_tab = 220;  default: k_tab = 280;
+       endcase
+    default: case (i[2:0])
+        0: k_tab = -179;  1: k_tab = -122;  2: k_tab = -61;  3: k_tab = 1;
+        4: k_tab = 62;  5: k_tab = 123;  6: k_tab = 179;  default: k_tab = 231;
+       endcase
+    endcase
+    else case (k)
     0: case (i)
         0: k_tab = -501;  1: k_tab = -498;  2: k_tab = -495;  3: k_tab = -490;
         4: k_tab = -485;  5: k_tab = -478;  6: k_tab = -469;  7: k_tab = -459;
@@ -115,7 +186,20 @@ function automatic signed [9:0] k_tab(input [3:0] k, input [4:0] i);
 endfunction
 
 function automatic signed [7:0] chirp_tab(input [5:0] i);
-    case (i)
+    if (tmc0281) case (i)
+        0: chirp_tab = 8'h00;  1: chirp_tab = 8'h2a;  2: chirp_tab = 8'hd4;  3: chirp_tab = 8'h32;
+        4: chirp_tab = 8'hb2;  5: chirp_tab = 8'h12;  6: chirp_tab = 8'h25;  7: chirp_tab = 8'h14;
+        8: chirp_tab = 8'h02;  9: chirp_tab = 8'he1;  10: chirp_tab = 8'hc5;  11: chirp_tab = 8'h02;
+        12: chirp_tab = 8'h5f;  13: chirp_tab = 8'h5a;  14: chirp_tab = 8'h05;  15: chirp_tab = 8'h0f;
+        16: chirp_tab = 8'h26;  17: chirp_tab = 8'hfc;  18: chirp_tab = 8'ha5;  19: chirp_tab = 8'ha5;
+        20: chirp_tab = 8'hd6;  21: chirp_tab = 8'hdd;  22: chirp_tab = 8'hdc;  23: chirp_tab = 8'hfc;
+        24: chirp_tab = 8'h25;  25: chirp_tab = 8'h2b;  26: chirp_tab = 8'h22;  27: chirp_tab = 8'h21;
+        28: chirp_tab = 8'h0f;  29: chirp_tab = 8'hff;  30: chirp_tab = 8'hf8;  31: chirp_tab = 8'hee;
+        32: chirp_tab = 8'hed;  33: chirp_tab = 8'hef;  34: chirp_tab = 8'hf7;  35: chirp_tab = 8'hf6;
+        36: chirp_tab = 8'hfa;  37: chirp_tab = 8'h00;  38: chirp_tab = 8'h03;  39: chirp_tab = 8'h02;
+        40: chirp_tab = 8'h01;  default: chirp_tab = 8'h00;
+    endcase
+    else case (i)
         0: chirp_tab = 8'h00;  1: chirp_tab = 8'h2b;  2: chirp_tab = 8'hd4;  3: chirp_tab = 8'h33;
         4: chirp_tab = 8'hb3;  5: chirp_tab = 8'h12;  6: chirp_tab = 8'h25;  7: chirp_tab = 8'h14;
         8: chirp_tab = 8'h02;  9: chirp_tab = 8'he2;  10: chirp_tab = 8'hc6; 11: chirp_tab = 8'h03;

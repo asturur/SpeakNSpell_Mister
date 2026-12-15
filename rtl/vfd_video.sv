@@ -3,6 +3,7 @@
 module vfd_video (
 	input          clk,
 	input  [143:0] digits,
+	input          english,
 	input    [5:0] focus,
 	input   [39:0] pressed,
 	output         ce_pix,
@@ -13,7 +14,9 @@ module vfd_video (
 );
 
 `include "rtl/panel/layout.svh"
-localparam [8:0] VFD_END = VFD_X + 9'd9*DIGIT_W;
+reg us = 0;
+wire [8:0] glass_x = us ? US_VFD_X : VFD_X;
+wire [8:0] glass_end = us ? US_VFD_X + 9'd8*DIGIT_W : VFD_X + 9'd9*DIGIT_W;
 localparam [8:0] KEY_END = KEY_X + 9'd10*KEY_W;
 localparam [8:0] PITCH_Y = {4'd0,KEY_H};
 localparam [8:0] ROW1 = KEY_Y + PITCH_Y, ROW2 = ROW1 + PITCH_Y, ROW3 = ROW2 + PITCH_Y;
@@ -37,6 +40,7 @@ always @(posedge clk) begin
 	phase <= phase == 5 ? 3'd0 : phase + 1'b1;
 	if (tick) begin
 		if (h == 0 && y == 0) begin
+			us <= english;
 			cursor <= focus;
 			down <= pressed;
 			grids <= digits;
@@ -51,10 +55,10 @@ end
 
 // The background is a 4x4 tile map. No frame buffer or external RAM.
 // Generate these files with tools/panel_art.py.
-reg [9:0] tile_map [0:4479];
+reg [9:0] tile_map [0:6479];
 reg [5:0] tiles [0:16383];
 reg [23:0] palette [0:63];
-reg [6:0] segments [0:DIGIT_W*DIGIT_H-1];
+reg [6:0] segments [0:2*DIGIT_W*DIGIT_H-1];
 initial begin
 	$readmemh("rtl/panel/map.hex", tile_map);
 	$readmemh("rtl/panel/tiles.hex", tiles);
@@ -67,7 +71,7 @@ end
 reg [4:0] dx = 0, kx = 0;
 reg [3:0] digit = 0, col = 0;
 always @(posedge clk) if (tick) begin
-	if (h < VFD_X || h >= VFD_END-1) begin
+	if (h < glass_x || h >= glass_end-1) begin
 		dx <= 0;
 		digit <= 0;
 	end else if (dx == DIGIT_W-1) begin
@@ -84,10 +88,12 @@ always @(posedge clk) if (tick) begin
 	end else kx <= kx + 1'b1;
 end
 
-wire glass = h >= VFD_X && h < VFD_END && y >= VFD_Y && y < VFD_Y+{3'd0,DIGIT_H};
+wire glass = h >= glass_x && h < glass_end && y >= VFD_Y && y < VFD_Y+{3'd0,DIGIT_H};
 wire [5:0] dy = y[5:0] - VFD_Y[5:0];
-wire [10:0] stencil_addr = glass ? dy*DIGIT_W + {6'd0,dx} : 0;
-wire [12:0] tile_addr = active ? y[7:2]*13'd80 + {6'd0,h[8:2]} : 0;
+wire [11:0] stencil_addr = glass ? (us ? 12'd1200 : 12'd0) + dy*DIGIT_W + {7'd0,dx} : 0;
+// The US map stores just the top 100 lines after the full Italian map.
+wire [12:0] map_start = us && y < 100 ? 13'd4480 : 13'd0;
+wire [12:0] tile_addr = active ? map_start + y[7:2]*13'd80 + {6'd0,h[8:2]} : 0;
 
 wire keypad = h >= KEY_X && h < KEY_END && y >= KEY_Y && y < ROW3+PITCH_Y;
 wire [5:0] row_base = y < ROW1 ? 0 : y < ROW2 ? 10 : y < ROW3 ? 20 : 30;

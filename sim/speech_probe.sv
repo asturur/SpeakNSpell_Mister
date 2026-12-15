@@ -17,6 +17,7 @@ always @(posedge clk) begin
 end
 
 cd2801 dut (
+	.tmc0281(1'b0),
 	.m1(m1), .rom_add(rom_add), .ctl_out(ctl_out),
 	.clk(clk), .reset(reset), .pdc(pdc), .ctl(ctl),
 	.ce_sample(ce), .m0(m0), .data_bit(1'b1), .talk_status(talk)

@@ -6,6 +6,7 @@ module grillo_video (
 	input          scandouble,
 	input    [3:0] hoffset, voffset,
 	input  [143:0] digits,
+	input          english,
 	input    [5:0] focus,
 	input   [39:0] pressed,
 	inout   [21:0] gamma_bus,
@@ -17,7 +18,7 @@ module grillo_video (
 wire ce, hb, vb, raw_hs, raw_vs, shifted_hs, shifted_vs;
 wire [23:0] pixels;
 vfd_video panel (
-	.clk(clk), .digits(digits), .focus(focus), .pressed(pressed),
+	.clk(clk), .english(english), .digits(digits), .focus(focus), .pressed(pressed),
 	.ce_pix(ce), .hs(raw_hs), .vs(raw_vs),
 	.hblank(hb), .vblank(vb), .rgb(pixels)
 );

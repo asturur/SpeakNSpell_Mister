@@ -3,6 +3,7 @@
 // advancement, handle out-of-range addresses and reset the serial port.
 module tms6100_vsm(input  clk,
 		   input  clk_en,
+		   input [3:0] banks,
 		   input  reset,
 		   input  m0,
 		   input  m1,
@@ -44,13 +45,14 @@ module tms6100_vsm(input  clk,
    assign wb_dat_o = rom_data;
 
    // Keep the address guard outside the RAM read port. Quartus 17
-   // otherwise expands the entire 16 KiB memory into flip-flops.
+   // otherwise expands the entire memory into flip-flops.
    always @(posedge clk) begin
       if (wb_cyc_i && wb_stb_i && wb_we_i && wb_sel_i[0] && wb_adr_i < vsm_size)
 	rom[wb_adr_i[ADDR_WIDTH-1:0]] <= wb_dat_i;
       if (do_prefetch || (wb_cyc_i && wb_stb_i && !wb_we_i)) begin
          ram_q <= rom[read_addr[ADDR_WIDTH-1:0]];
-         read_valid <= read_addr < vsm_size;
+         // Hide stale upper ROM contents after switching to a single VSM.
+         read_valid <= read_addr < vsm_size && banks[read_addr[15:14]];
       end
    end
 
