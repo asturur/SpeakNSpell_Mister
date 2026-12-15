@@ -2,7 +2,8 @@
 // between the selected R rows and the permanently connected Vss row.
 module grillo_keyboard (
 	input         clk,
-	input         reset,
+	input         reset, math_mode,
+	output        wake,
 	input  [10:0] ps2_key,
 	input   [7:0] rows,
 	input  [39:0] pad_keys,
@@ -12,6 +13,8 @@ module grillo_keyboard (
 );
 
 reg toggle;
+reg [9:0] numpad;
+reg plus, minus, times, divide, point, less, greater;
 reg [44:0] keys;
 reg del, home, f1, kp_enter;
 
@@ -19,6 +22,8 @@ always @(posedge clk) begin
 	toggle <= ps2_key[10];
 	if (reset) begin
 		keys <= 0;
+		numpad <= 0;
+		{plus,minus,times,divide,point,less,greater} <= 0;
 		{del, home, f1, kp_enter} <= 0;
 	end else if (toggle != ps2_key[10]) begin
 		// PS/2 set 2, bit 8 is the E0 prefix, bit 9 is make/break.
@@ -69,6 +74,23 @@ always @(posedge clk) begin
 			9'h16c: home     <= ps2_key[9];
 			9'h005: f1       <= ps2_key[9];
 			9'h15a: kp_enter <= ps2_key[9];
+			9'h070: numpad[0] <= ps2_key[9];
+			9'h069: numpad[1] <= ps2_key[9];
+			9'h072: numpad[2] <= ps2_key[9];
+			9'h07a: numpad[3] <= ps2_key[9];
+			9'h06b: numpad[4] <= ps2_key[9];
+			9'h073: numpad[5] <= ps2_key[9];
+			9'h074: numpad[6] <= ps2_key[9];
+			9'h06c: numpad[7] <= ps2_key[9];
+			9'h075: numpad[8] <= ps2_key[9];
+			9'h07d: numpad[9] <= ps2_key[9];
+			9'h079: plus <= ps2_key[9];
+			9'h07b: minus <= ps2_key[9];
+			9'h07c: times <= ps2_key[9];
+			9'h14a: divide <= ps2_key[9];
+			9'h071: point <= ps2_key[9];
+			9'h041: less <= ps2_key[9];
+			9'h049: greater <= ps2_key[9];
 			default: ;
 		endcase
 	end
@@ -78,9 +100,29 @@ end
 // OR the sources so a release on one cannot clear the other.
 wire [44:0] combined = keys | {pad_keys[9:0],5'b0,pad_keys[39:10]} |
                        {f1,7'b0,home,6'b0,kp_enter,del,28'b0};
-assign pressed = {combined[29:0],combined[44:35]};
-assign vss = combined[44:40];
-wire [39:0] matrix = combined[39:0];
+// Math has no Vss contacts. Its On key wakes the board independently of R6.
+wire [9:0] n = numpad | {keys[44:36],keys[27]};
+wire [39:0] math_keys = pad_keys | {
+	keys[29]|kp_enter, keys[8], 2'b0, plus, keys[4], point, n[0], 1'b0, keys[28]|del,
+	keys[16]|home, keys[20], 2'b0, minus, n[3], n[2], n[1], 1'b0, less,
+	keys[35], keys[24], 2'b0, times, n[6], n[5], n[4], 1'b0, greater,
+	keys[17]|f1, keys[19], 2'b0, divide, n[9], n[8], n[7], 1'b0, keys[22]
+};
+wire [39:0] m = math_keys;
+wire [39:0] math_matrix = {
+	5'b0,
+	m[9],m[8],m[18],m[28],m[38],    // R6: activities and power
+	m[34],m[5],m[15],m[25],m[35],   // R5: operators
+	1'b0,m[0],m[10],m[20],m[30],
+	1'b0,m[19],m[29],m[39],1'b0,
+	2'b0,m[3],m[13],m[23],
+	2'b0,m[2],m[12],m[22],
+	m[33],m[4],m[14],m[24],m[32]
+};
+assign pressed = math_mode ? math_keys : {combined[29:0],combined[44:35]};
+assign wake = pressed[9];
+assign vss = math_mode ? 5'd0 : combined[44:40];
+wire [39:0] matrix = math_mode ? math_matrix : combined[39:0];
 reg [4:0] selected;
 integer i;
 always @* begin

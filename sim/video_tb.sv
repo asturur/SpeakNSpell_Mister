@@ -1,7 +1,7 @@
 module video_tb;
 reg clk = 0;
-reg english = 0;
-integer left = 25, stencil_base = 0;
+reg eight_digits = 0, read_mode = 0;
+integer left = 25, stencil_base = 0, pitch = 30;
 reg [143:0] digits = {9{16'hffff}};
 reg [5:0] focus = 1;
 reg [39:0] pressed = 40'b1 << 11;
@@ -15,7 +15,7 @@ always #2 io_clk = ~io_clk;
 vfd_video dut (
 	.io_clk(io_clk), .panel_download(download), .panel_clear(1'b0),
 	.io_wr(wr), .io_addr(addr), .io_data(data),
-	.clk(clk), .digits(digits), .english(english),
+	.clk(clk), .digits(digits), .eight_digits(eight_digits), .read_mode(read_mode),
 	.focus(focus), .pressed(pressed),
 	.ce_pix(ce), .hs(hs), .vs(vs), .hblank(hb), .vblank(vb), .rgb(rgb)
 );
@@ -29,8 +29,8 @@ always @(posedge clk) if (dut.tick && dut.active) begin
 	if (dut.CAP_INSET != 2) $fatal(1,"key inset changed");
 	if (dut.glass !== (sx >= left && sx < 320-left && sy >= 33 && sy < 73))
 		$fatal(1,"VFD rectangle moved");
-	if (dut.glass && (dut.digit !== (sx-left)/30 ||
-	    dut.stencil_addr !== stencil_base + (sy-33)*30 + (sx-left)%30))
+	if (dut.glass && (dut.digit !== (sx-left)/pitch ||
+	    dut.stencil_addr !== stencil_base + (sy-33)*30 + (sx-left)%pitch))
 		$fatal(1,"VFD pitch at %d,%d",sx,sy);
 	if (dut.keypad !== (sx >= 15 && sx < 305 && sy >= 99 && sy < 203))
 		$fatal(1,"keypad rectangle moved");
@@ -88,11 +88,13 @@ task frame;
 					if (capture == 0 && y == 132 && x == 25 && rgb !== dut.base)
 						$fatal(1,"unselected A");
 					if (capture != 0) $fwrite(capture,"%c%c%c",rgb[23:16],rgb[15:8],rgb[7:0]);
-					if (x >= left && x < left+30 && y >= 33 && y < 73 && dut.lit3 && dut.level3 >= 4)
+					if (pitch == 27 && y >= 33 && y < 73 && x >= 268 && x < 295 && dut.lit3)
+						$fatal(1,"Read tenth position lit");
+					if (x >= left && x < left+pitch && y >= 33 && y < 73 && dut.lit3 && dut.level3 >= 4)
 						seen[dut.segments[stencil_base+(y-33)*30+x-left][3:0]] = 1;
 				end
 			end
-		if (capture == 0 && seen !== 16'hffff) $fatal(1,"missing segments %h",seen);
+		if (capture == 0 && seen !== (pitch == 27 ? 16'h7fff : 16'hffff)) $fatal(1,"missing segments %h",seen);
 	end
 endtask
 
@@ -100,7 +102,7 @@ endtask
 initial begin
 	wait (dut.y == 1);
 	if (capture == 0) begin
-		english = 1;
+		eight_digits = 1;
 		digits = 0;
 		focus = 39;
 		pressed = 0;
@@ -110,12 +112,22 @@ initial begin
 		digits = {9{16'hffff}};
 		focus = 1;
 		pressed = 40'b1 << 11;
+		wait (dut.y == 1);
+		if (!dut.external_panel) $fatal(1,"no 1978 panel at next frame");
+		read_mode = 1;
+		eight_digits = 0;
+		load_panel("releases/SpeakNRead.pnl");
 	end
 end
 
 initial begin
-	if ($test$plusargs("english")) begin
-		english = 1;
+	if ($test$plusargs("read")) begin
+		read_mode = 1;
+		pitch = 27;
+		stencil_base = 2400;
+	end
+	if ($test$plusargs("english") || $test$plusargs("french")) begin
+		eight_digits = 1;
 		left = 40;
 		stencil_base = 1200;
 	end
@@ -123,7 +135,10 @@ initial begin
 		capture = $fopen(path,"wb");
 		if (capture == 0) $fatal(1,"capture open failed");
 		if (!$value$plusargs("digits=%h",digits))
-			digits = english ? 144'h0000_00f7_0000_0000_0038_0038_00f9_00f3_00ed :
+			digits = read_mode ? 144'h0000_0000_0000_0000_3070_0039_003f_0038_038f :
+			         $test$plusargs("math") ? 144'h00c8_00e7_0000_0000_03c0_003f_0000_0000_0000 :
+			         $test$plusargs("french") ? 144'h0000_00f7_0000_00f9_0038_0038_00f9_00f3_00f9 :
+			         eight_digits ? 144'h0000_00f7_0000_0000_0038_0038_00f9_00f3_00ed :
 			                   144'h0000_00f7_0000_0309_1430_0309_20f3_0039_00ed;
 		if (!$value$plusargs("focus=%d",focus)) focus = 1;
 		if (!$value$plusargs("pressed=%h",pressed)) pressed = 0;
@@ -138,8 +153,12 @@ initial begin
 		left = 40;
 		stencil_base = 1200;
 		frame();
-		if (!dut.external_panel) $fatal(1,"no panel at next frame");
-		$display("PASS 320x224 panels, fixed 9/8 grids and 40 keys, inverted cursor and all 16 segments");
+		left = 25;
+		pitch = 27;
+		stencil_base = 2400;
+		frame();
+		if (!dut.external_panel) $fatal(1,"no Read panel at next frame");
+		$display("PASS 320x224 panels, 8/9/10 positions, Read stress marks and dark tenth cell, inverted cursor");
 	end
 	$finish;
 end

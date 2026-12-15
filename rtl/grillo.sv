@@ -14,7 +14,7 @@ module grillo (
 	input    [7:0] data,
 	output [143:0] digits,
 	output signed [15:0] audio,
-	output         english,
+	output         eight_digits, read_mode,
 	output reg     powered
 );
 
@@ -36,18 +36,22 @@ always @(posedge clk)
 	else if (ce_160k) ms_count <= ms_count + 1'b1;
 
 wire [39:0] pad_keys;
+wire math_mode, wake;
+// Select Go on verification, when the keyboard type first becomes known.
+wire busy, done, valid, firmware, english;
 grillo_pad navigator (
-	.clk(clk), .reset(reset || download || cart_download), .ms_tick(ms_tick), .powered(powered),
+	.math_mode(math_mode),
+	.clk(clk), .reset(reset || download || cart_download || done), .ms_tick(ms_tick), .powered(powered),
 	.pad(pad), .focus(focus), .held(pad_keys)
 );
 
 grillo_keyboard keyboard (
+	.math_mode(math_mode), .wake(wake),
 	.pad_keys(pad_keys), .pressed(pressed),
 	.clk(clk), .reset(reset), .ps2_key(ps2_key),
 	.rows(r[7:0]), .k(k), .vss(vss)
 );
 
-wire busy, done, valid, firmware;
 wire m0, m1, serial, pdc;
 wire [3:0] rom_add, ctl, ctl_in;
 wire [15:0] cpu_r, cpu_o, test_r, test_o;
@@ -86,7 +90,8 @@ grillo_vsm voice_memory (
 	.clk(clk), .reset(reset), .ce_160k(ce_160k),
 	.download(download), .cart_download(cart_download), .wr(wr), .addr(addr), .data(data),
 	.m0(m0), .m1(m1), .rom_add(rom_add), .serial(serial),
-	.busy(busy), .done(done), .valid(valid), .firmware(firmware), .english(english)
+	.busy(busy), .done(done), .valid(valid), .firmware(firmware), .english(english),
+	.eight_digits(eight_digits), .read_mode(read_mode), .math_mode(math_mode)
 );
 
 // Use the diagnostic while waiting for a verified firmware image.
@@ -100,13 +105,16 @@ grillo_test diagnostic (
 reg last_r13;
 always @(posedge clk) begin
 	last_r13 <= r[13] && !busy && !done && !reset;
-	if (reset || vss[4] || download || cart_download) powered <= 1;
+	if (reset || wake || download || cart_download) powered <= 1;
 	else if (last_r13 && !r[13]) powered <= 0;
 end
 
 // Route O pins to the 14 bars, decimal point and comma tail. Retain the
 // last pattern strobed into each grid between passes of the scanner.
-wire [15:0] segments = {o[12],o[15],o[10],o[7],o[8],o[9],o[11],o[6],
+wire [15:0] segments = math_mode ?
+    {o[12],o[0],o[10],o[7],o[8],o[9],o[11],o[6],
+     o[3],o[14],o[4],o[13],o[1],o[2],o[5],o[15]} :
+    {o[12],o[15],o[10],o[7],o[8],o[9],o[11],o[6],
                          o[13],o[3],o[14],o[0],o[1],o[2],o[4],o[5]};
 // Firmware alternates filament pulses with grid strobes. Accumulate a
 // 20 ms exposure (160 audio ticks) so a brief low R15 doesn't blank it.

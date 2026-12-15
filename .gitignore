@@ -48,3 +48,9 @@ snspell*.7z
 *.vcd
 *.vvp
 __pycache__/
+snread*.7z
+snmath*.7z
+snread*.zip
+snmath*.zip
+/snmath*/
+/snread*/

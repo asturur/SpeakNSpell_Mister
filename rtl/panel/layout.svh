@@ -3,6 +3,7 @@ localparam [8:0] VFD_X = 9'd25;
 localparam [8:0] US_VFD_X = 9'd40;
 localparam [8:0] VFD_Y = 9'd33;
 localparam [4:0] DIGIT_W = 5'd30;
+localparam [4:0] READ_DIGIT_W = 5'd27;
 localparam [5:0] DIGIT_H = 6'd40;
 localparam [8:0] KEY_X = 9'd15;
 localparam [8:0] KEY_Y = 9'd99;

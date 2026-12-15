@@ -64,6 +64,10 @@ initial begin
 	load("releases/Speak1980.pnl",SIZE-1,-1);
 	load("releases/Speak1980.pnl",SIZE,196);
 	check_panel("releases/Speak1980.pnl");
+	check_panel("releases/SpeakJapan.pnl");
+	check_panel("releases/DicteeMagique.pnl");
+	check_panel("releases/SpeakNRead.pnl");
+	check_panel("releases/SpeakNMath.pnl");
 	check_panel("releases/Grillo.pnl");
 	clear = 1;
 	repeat (4) @(negedge io_clk);

@@ -17,6 +17,7 @@ module grillo_vsm #(
 	output        serial,
 	output reg    firmware = 0,
 	output reg    english = 0,
+	output        eight_digits, read_mode, math_mode,
 	output        busy,
 	output reg    done,
 	output reg    valid
@@ -46,19 +47,31 @@ wire [14:0] vsm_addr = second ? addr[14:0] - 15'h1980 : addr[14:0];
 wire us78 = ~image_crc == 32'hedb15132;
 wire uk78 = ~image_crc == 32'hb7ff4e95;
 wire us80 = ~image_crc == 32'hed8a4b1b;
-wire english_image = length == 16'h9980 && (us78 || uk78 || us80);
+wire jp80 = ~image_crc == 32'hb60f056b;
+wire english_image = length == 16'h9980 && (us78 || uk78 || us80 || jp80);
+wire fr_image = length == 16'h5980 && ~image_crc == 32'h78f1e05b;
 wire it_image = length == 16'h5980 && ~image_crc == IT_IMAGE_CRC;
+wire read80 = length == 16'h9980 && ~image_crc == 32'h78d40330;
+wire math80 = length == 16'h9980 && ~image_crc == 32'hf1a94c7c;
+wire math84 = length == 16'h9980 && ~image_crc == 32'h85b360a4;
+wire two_banks = length == 16'h9980;
+assign math_mode = firmware && (math80 || math84);
+assign read_mode = firmware && read80;
+// France shares the Italian CD2801 and one VSM, but has the eight-grid display.
+wire known_image = it_image || fr_image || english_image || read80 || math80 || math84;
+assign eight_digits = firmware && (english || fr_image);
+
 // Slot 2 replaces only the module at 8000-bfff. Mount after the last
 // consecutive byte. A new base firmware ejects the previous module.
 reg [14:0] cart_length;
 reg cart_bad, cart_loading;
 reg cart_present = 0;
-wire cart_write = cart_download && firmware && wr && addr < 27'h4000;
+wire cart_write = cart_download && firmware && !math_mode && wr && addr < 27'h4000;
 always @(posedge clk) begin
 	cart_loading <= cart_download && !reset;
 	if (download || cart_download) cart_present <= 0;
 	else if (cart_loading && !reset)
-		cart_present <= firmware && !cart_bad && cart_length == 15'h4000;
+		cart_present <= firmware && !math_mode && !cart_bad && cart_length == 15'h4000;
 	if (cart_download) begin
 		if (!cart_loading) begin
 			cart_length <= wr ? 1 : 0;
@@ -75,7 +88,7 @@ assign busy = download || state != IDLE;
 // Mega99 takes one command on each enabled clock. The initial transfer
 // resets its address-load pointer even after an interrupted verification.
 tms6100_vsm #(.vsm_size(49152)) vsm (
-	.banks({1'b0,cart_present,english,1'b1}),
+	.banks({1'b0,cart_present,two_banks,1'b1}),
 	.clk(clk), .reset(reset || download || cart_download),
 	.clk_en(transfer && !download && !cart_download && !reset),
 	.m0(busy ? state != LOAD : m0), .m1(busy ? state == LOAD : m1),
@@ -88,10 +101,15 @@ tms6100_vsm #(.vsm_size(49152)) vsm (
 
 // Reflected CRC-32 consumes exactly the LSB-first stream from the VSM.
 wire [31:0] next_crc = (crc >> 1) ^ ((serial ^ crc[0]) ? 32'hedb88320 : 32'd0);
-wire crc_ok = (!english && ~next_crc == EXPECTED_CRC) ||
+wire crc_ok = (!two_banks && !fr_image && ~next_crc == EXPECTED_CRC) ||
+              (fr_image && ~next_crc == 32'h181a239e) ||
+              (read80 && ~next_crc == 32'ha956e1f5) ||
+              (math80 && ~next_crc == 32'h6c999eac) ||
+              (math84 && ~next_crc == 32'h782c1d07) ||
               (english && ((us78 && ~next_crc == 32'hce1e36a1) ||
                            (uk78 && ~next_crc == 32'he794d63f) ||
-                           (us80 && ~next_crc == 32'h5a5bf3a7)));
+                           (us80 && ~next_crc == 32'h5a5bf3a7) ||
+                           (jp80 && ~next_crc == 32'hc554f496)));
 always @(posedge clk) begin
 	downloading <= download;
 	done <= 0;
@@ -119,14 +137,14 @@ always @(posedge clk) begin
 			else length <= length + 1'b1;
 		end
 	end else if (downloading) begin
-		bundle <= it_image || english_image;
+		bundle <= known_image;
 		english <= !bad && english_image;
-		if (bad || !(length == 16'h4000 || it_image || english_image)) done <= 1;
+		if (bad || !(length == 16'h4000 || known_image)) done <= 1;
 		else state <= SYNC;
 	end else if (sample_bit) begin
 		crc <= next_crc;
 		bit_count <= bit_count + 1'b1;
-		if (&bit_count[16:0] && (!english || bit_count[17])) begin
+		if (&bit_count[16:0] && (!two_banks || bit_count[17])) begin
 			valid <= crc_ok;
 			firmware <= bundle && crc_ok;
 			done <= 1;

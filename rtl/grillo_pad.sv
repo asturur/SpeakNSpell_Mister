@@ -7,7 +7,7 @@ module grillo_pad #(
 	input         clk,
 	input         reset,
 	input         ms_tick,
-	input         powered,
+	input         powered, math_mode,
 	input   [7:0] pad,
 	output  [5:0] focus,
 	output [39:0] held
@@ -29,16 +29,19 @@ wire step = moved || (ms_tick && timer == 1);
 always @(posedge clk) begin
 	last_dir <= dir;
 	if (reset || !powered) begin
-		row <= 0;
-		col <= reset ? 1 : 9;
+		row <= reset && math_mode ? 2 : 0;
+		col <= reset && !math_mode ? 1 : 9;
 		timer <= 0;
 	end else if (!action) begin
 		if (dir == 0) timer <= 0;
 		else if (step) begin
 			timer <= moved ? DELAY_MS[8:0] : REPEAT_MS[8:0];
 			case (dir[1:0])
-				1: col <= col == 9 ? 0 : col + 1'b1;
-				2: col <= col == 0 ? 9 : col - 1'b1;
+				// Math uses columns 0, 2..5 and 8..9 of the shared grid.
+				1: col <= col == 9 ? 0 : math_mode && col == 0 ? 2 :
+				          math_mode && col == 5 ? 8 : col + 1'b1;
+				2: col <= col == 0 ? 9 : math_mode && col == 2 ? 0 :
+				          math_mode && col == 8 ? 5 : col - 1'b1;
 				default: ;
 			endcase
 			case (dir[3:2])
@@ -54,6 +57,7 @@ always @(posedge clk) begin
 	else if (!action) armed <= 1;
 end
 
-wire [5:0] key = pad[4] ? focus : pad[5] ? 6'd38 : pad[6] ? 6'd39 : 6'd1;
+wire [5:0] key = pad[4] ? focus : pad[5] ? (math_mode ? 6'd30 : 6'd38) :
+                 pad[6] ? 6'd39 : (math_mode ? 6'd29 : 6'd1);
 assign held = armed && action && (powered || key == 9) ? (40'b1 << key) : 40'b0;
 endmodule

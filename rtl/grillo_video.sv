@@ -6,7 +6,7 @@ module grillo_video (
 	input          scandouble,
 	input    [3:0] hoffset, voffset,
 	input  [143:0] digits,
-	input          english,
+	input          eight_digits, read_mode,
 	input          io_clk, panel_download, panel_clear, io_wr,
 	input   [26:0] io_addr,
 	input    [7:0] io_data,
@@ -23,7 +23,7 @@ wire [23:0] pixels;
 vfd_video panel (
 	.io_clk(io_clk), .panel_download(panel_download), .panel_clear(panel_clear),
 	.io_wr(io_wr), .io_addr(io_addr), .io_data(io_data),
-	.clk(clk), .english(english), .digits(digits), .focus(focus), .pressed(pressed),
+	.clk(clk), .eight_digits(eight_digits), .read_mode(read_mode), .digits(digits), .focus(focus), .pressed(pressed),
 	.ce_pix(ce), .hs(raw_hs), .vs(raw_vs),
 	.hblank(hb), .vblank(vb), .rgb(pixels)
 );

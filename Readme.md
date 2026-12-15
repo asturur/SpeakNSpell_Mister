@@ -1,6 +1,6 @@
 # SpeakNSpell for MiSTer
 
-One MiSTer core runs the 1978 US and UK **Speak & Spell**, the 1980 US revision and **Il Grillo Parlante**. Choose a launcher in **Other** or load a firmware image from the OSD. The core checks the firmware and selects the controller program, speech chip tables and display. Each English launcher also loads its matching keyboard artwork.
+One MiSTer core runs the 1978 US and UK **Speak & Spell**, the 1980 US and Japan versions, **La Dictée Magique**, **Il Grillo Parlante**, **Speak & Read** and both retail versions of **Speak & Math**. Choose a launcher in **Other** or load a firmware image from the OSD. The core checks the firmware and selects the controller program, speech chip tables and display. The Italian artwork is built in. Other launchers load the matching keyboard artwork.
 
 The [Datamath hardware survey](https://www.datamath.org/Speech/GrilloParlante.htm) identifies the Italian Type 3 board, nine-character fluorescent display, CD2702 controller, CD2801 speech processor and CD62190 Italian voice memory. The English models use a TMC0281 and an eight-character display.
 
@@ -16,20 +16,38 @@ See the [documentation index](doc/README.md) for hardware references, manuals, p
 
 ![Simulated 320×224 English panel with SPELL A and Go selected](sim/speaknspell-fpga.png)
 
+**Japan** uses the round keys with a grey housing, green letter keys and blue backing. The [Japanese hardware](https://www.datamath.org/Speech/SpeaknSpell_78JP.htm) has two different speech ROMs, CD2321 and CD2322, with easier English vocabulary. MAME lists it as a 1980 model. Load `SpeakJapan.pnl` on any English version for the colours alone, or use the Japan launcher for the matching vocabulary.
+
+![Simulated Japanese panel with SPELL A and Go selected](sim/speaknspell-japan-fpga.png)
+
+**La Dictée Magique** (France, 1981) uses the CD2801 speech processor with a French CD2352 voice ROM and an eight-character display. Its membrane keyboard highlights A, E, I, O, U and Y in yellow.
+
+![Simulated French panel with EPELLE A and Départ selected](sim/dictee-magique-fpga.png)
+
 **Il Grillo Parlante** doubles as the built-in startup panel.
 
 ![Simulated 320×224 MiSTer panel with SCRIVI A and Via selected](sim/grillo-fpga.png)
 
-All three 4:3 panels have the same 40 key positions. The D-pad moves the selection, wraps at each edge and repeats when held. The selected key shows inverted colors. Held keys dim. Press **A** to hold that key for as long as the button is down. Physical keyboard and pad presses both show on screen.
+**Speak & Read** (US, 1980) has a yellow case, green keyboard and triangular stress marks above its letters. The glass has ten positions. Only the first nine are connected. The [Language Translator](https://datamath.org/Speech/LanguageTranslator.htm) uses R13 to drive the tenth position. Read uses R13 for power-off.
+
+![Simulated Speak & Read panel showing BLOCK](sim/speaknread-fpga.png)
+
+**Speak & Math** (US, 1980 and 1984) uses a nine-character display with different segment wiring. Its 28 round keys occupy seven columns of the same grid. The cursor skips the gaps. Both revisions use the light-grey panel.
+
+![Simulated Speak & Math panel showing the first addition problem](sim/speaknmath-fpga.png)
+
+All seven 4:3 panels share the same 320 × 224 image area and key spacing. The D-pad moves the selection, wraps at each edge and repeats when held. The selected key shows inverted colors. Held keys dim. Press **A** to hold that key for as long as the button is down. Physical keyboard and pad presses both show on screen.
 
 | Pad | Function |
 | --- | --- |
 | A | Press the selected key |
-| B | Erase / Cancella |
-| X | Enter / Controllo |
-| Y | Go / Via |
+| B | Erase / Clear / Efface / Cancella |
+| X | Enter / Essaie / Controllo |
+| Y | Go / Départ / Via |
 
-**Go** (Via) is selected on reset. Wait for the spoken **SPELL A** or **SCRIVI A** prompt, then press **A** or **Y** to start dictation. Use the D-pad and **A** to type, then **X** to submit. **Off** (Stop) turns the unit off and selects **Spell** (Scrivi). Release **A** and press it again to wake the unit.
+**Go** (Départ or Via) is selected on reset. On spelling units, wait for the spoken **SPELL A**, **EPELLE A** or **SCRIVI A** prompt, then press **A** or **Y** to start dictation. Use the D-pad and **A** to type, then **X** to submit. **Off** (Arrêt or Stop) turns the unit off and selects **Spell** (Marche or Scrivi). Release **A** and press it again to wake the unit.
+
+On Read and Math, wait for the introduction to finish before pressing **Go**. Read starts with Word Zap and Math starts with Solve It. Use **B** for Clear on Math and **X** to submit an answer.
 
 ### Position the picture on a CRT
 
@@ -56,34 +74,53 @@ The panel plays back the nine display grids captured from the simulated board fo
 
 ## Build and load on MiSTer
 
-Keep your local MAME sets in `~/.mame/roms-local/` or specify `--rompath DIRECTORY`. The packer reads ZIP files and extracted directories, including merged sets under `snspell/`. For a split set keep the parent `snspell.zip` alongside the clone. The generated images stay in the ignored `roms/` directory.
+Keep your local MAME sets in `~/.mame/roms-local/` or specify `--rompath DIRECTORY`. The packer reads ZIP files, 7z archives (via `bsdtar`) and extracted directories. For split sets keep the parent alongside its clones. The 1984 Math set uses shared files from `snmath`. The generated images stay in the ignored `roms/` directory.
 
 | Launcher | Packer command | Image | CRC32 |
 | --- | --- | --- | --- |
 | Speak and Spell US 1978 | `python3 tools/pack_rom.py --model snspellua` | `SpeakNSpell1978.bin` | `edb15132` |
 | Speak and Spell UK 1978 | `python3 tools/pack_rom.py --model snspelluk` | `SpeakNSpellUK.bin` | `b7ff4e95` |
 | Speak and Spell US 1980 | `python3 tools/pack_rom.py --model snspell` | `SpeakNSpell.bin` | `ed8a4b1b` |
+| Speak and Spell Japan 1980 | `python3 tools/pack_rom.py --model snspelljp` | `SpeakNSpellJP.bin` | `b60f056b` |
+| La Dictee Magique | `python3 tools/pack_rom.py --model snspellfr` | `DicteeMagique.bin` | `78f1e05b` |
 | Il Grillo Parlante | `python3 tools/pack_rom.py` | `Grillo.bin` | `5814e52f` |
+| Speak and Read US 1980 | `python3 tools/pack_rom.py --model snread` | `SpeakNRead.bin` | `78d40330` |
+| Speak and Math US 1980 | `python3 tools/pack_rom.py --model snmath` | `SpeakNMath.bin` | `f1a94c7c` |
+| Speak and Math US 1984 | `python3 tools/pack_rom.py --model snmatha` | `SpeakNMath1984.bin` | `85b360a4` |
 
-1. Run the packer for each version you own. English images are 39,296 bytes. Existing 22,912-byte Italian images still work.
+1. Run the packer for each version you own. English images are 39,296 bytes. French and Italian images are 22,912 bytes.
 2. Build with `gh workflow run ci_build.yml --ref main -f seed=1`. The hosted runner uses Quartus 17.0.2 with source and generated panel tables only. Check timing and download the `SpeakNSpell-seed-1` artifact.
-3. Put `SpeakNSpell.rbf` and the matching [MGL launchers](releases/) in `_Other/` on MiSTer. Put the BIN files and the [panel files](releases/) in `games/SpeakNSpell/`. Both 1978 launchers use `Speak1978.pnl`. The 1980 launcher uses `Speak1980.pnl`. The Italian launcher can use the built-in panel without a separate file.
-4. Choose a launcher. For manual loading open the RBF, use **Load firmware or VSM**, then **Load panel** for the matching English artwork. Verification takes about 1.64 seconds for English or 0.82 seconds for Italian. **Reset** keeps the verified firmware and artwork. Loading new firmware restores the built-in panel until the next panel download.
+3. Put `SpeakNSpell.rbf` and the matching [MGL launchers](releases/) in `_Other/` on MiSTer. Put the BIN files and the [panel files](releases/) in `games/SpeakNSpell/`. Both 1978 launchers use `Speak1978.pnl`. The 1980 US launcher uses `Speak1980.pnl` and Japan uses `SpeakJapan.pnl`. The French launcher uses `DicteeMagique.pnl`. Read uses `SpeakNRead.pnl` and both Math revisions use `SpeakNMath.pnl`. The Italian launcher can use the built-in panel without a separate file.
+4. Choose a launcher. For manual loading open the RBF, use **Load firmware or VSM**, then **Load panel** for the matching artwork. Verification takes about 1.64 seconds for English or 0.82 seconds for French or Italian. **Reset** keeps the verified firmware and artwork. Loading new firmware restores the built-in panel until the next panel download.
 
 **Speech filter** switches between **MAME** (default) and **TI patent** during playback. Both filters use the selected model's speech data, frame decoder and speaker clipping. The experimental TI filter uses a five-stage multiplier and a 14-bit lattice. Its accuracy against a physical unit is unverified.
 
-| PC keyboard | Speak & Spell | Grillo Parlante |
-| --- | --- | --- |
-| A–Z, apostrophe | Letters and apostrophe | Letters and apostrophe |
-| Backspace or Delete | Erase | Cancella |
-| Enter or keypad Enter | Enter | Controllo |
-| F1 or 9 | Spell / power on | Scrivi / power on |
-| F2 | Off | Stop |
-| 0 | Module Select | Moduli |
-| 1 or Home, 2, 3, 4 | Go, Replay, Repeat, Clue | Via, Ritorno, Replica, Aiuto |
-| 5, 6, 7, 8 | Mystery Word, Secret Code, Letter, Say It | Indovina, Codice, Alfabeto, Ripeti |
+| PC keyboard | Speak & Spell | La Dictée Magique | Grillo Parlante |
+| --- | --- | --- | --- |
+| A–Z, apostrophe | Letters and apostrophe | Letters and apostrophe | Letters and apostrophe |
+| Backspace or Delete | Erase | Efface | Cancella |
+| Enter or keypad Enter | Enter | Essaie | Controllo |
+| F1 or 9 | Spell / power on | Épelle / Marche | Scrivi / power on |
+| F2 | Off | Arrêt | Stop |
+| 0 | Module Select | Module 2 | Moduli |
+| 1 or Home, 2, 3, 4 | Go, Replay, Repeat, Clue | Départ, Rejoue, Répète, Aide | Via, Ritorno, Replica, Aiuto |
+| 5, 6, 7, 8 | Mystery Word, Secret Code, Letter, Say It | Mot mystère, Code secret, Lettre, Dis-le | Indovina, Codice, Alfabeto, Ripeti |
+
+Read uses the same keys as Speak & Spell. Keys 3–9 select Word Zapper, Word Maker, Read It, Picture Read, Letter Stumper, Hear It and Word Zap/On.
+
+| PC keyboard | Speak & Math |
+| --- | --- |
+| 0–9 or numeric keypad | Digits |
+| Keypad +, −, *, / and decimal | Arithmetic operators and decimal point |
+| Comma, period | Less than, greater than |
+| Q or Home, W, E | Go, Repeat, Mix It |
+| R or F1, F2 | Solve It/On, Off |
+| T, Y, U, I | Word Problems, Greater/Less, Write It, Number Stumper |
+| Backspace or Delete, Enter | Clear, Enter |
 
 ### Expansion modules
+
+Speak & Math has no cartridge slot. Speak & Read has its own module family.
 
 Load the firmware first. Choose **Load module** in the OSD and select a raw 16,384-byte module with a `.vsm` or `.bin` extension. This restarts the unit with the module connected. After the prompt, press **0** or the **#** key on the panel. Reset keeps the module. Reloading the firmware ejects it. The module slot checks length and sequential writes only. A module for another language may give unexpected results. The 1978 US firmware can produce gibberish if you press Module Select with the slot empty.
 
@@ -106,7 +143,7 @@ The [panel loader](rtl/panel_rom.sv) receives a 71,880-byte file in MiSTer slot 
 | 196 | 71,680 | 320 × 224 pixels in row order. Bits 0–5 index the palette, bit 6 marks the key face, bit 7 must be zero |
 | 71,876 | 4 | Little-endian CRC32 of all preceding bytes |
 
-The VFD, key selection and press feedback are live overlays. Each VFD cell uses the 30 × 40 stencil for the selected display. A stencil pixel selects one bit of that digit's 16-bit mask and a glow intensity. Changing a letter only changes the mask. The renderer samples the model, digit masks and keyboard state at the start of each frame.
+The VFD, key selection and press feedback are live overlays. Each VFD cell uses the stencil for the selected display. Read uses 27 of the 30 columns per cell. A stencil pixel selects one bit of that digit's 16-bit mask and a glow intensity. Changing a letter only changes the mask. The renderer samples the model, digit masks and keyboard state at the start of each frame.
 
 [SpeakNSpell.sv](SpeakNSpell.sv) sends RGB, sync, active video and pixel enable to the template's [sys_top](sys/sys_top.v), which handles HDMI scaling and analog output. The default HDMI aspect ratio is 4:3.
 
@@ -116,8 +153,9 @@ Edit [panel_art.py](tools/panel_art.py) for visual changes. Keep [panel_layout.p
 
 | Area | Origin (x, y) | Size | Arrangement |
 | --- | --- | --- | --- |
-| English VFD | (40, 33) | 240 × 40 | Eight 30 × 40 cells, left to right |
-| Italian VFD | (25, 33) | 270 × 40 | Nine 30 × 40 cells, left to right |
+| English and French VFD | (40, 33) | 240 × 40 | Eight 30 × 40 cells, left to right |
+| Read VFD | (25, 33) | 270 × 40 | Ten 27 × 40 positions, rightmost unconnected |
+| Italian and Math VFD | (25, 33) | 270 × 40 | Nine 30 × 40 cells, left to right |
 | Keyboard | (15, 99) | 290 × 104 | Ten columns and four rows of 29 × 26 cells |
 | First key cap | (17, 101) | 25 × 22 | Two-pixel inset in each cell |
 
@@ -125,7 +163,7 @@ Regenerate with `python3 tools/panel_art.py` and run `./sim/test.sh`. Copy the u
 
 ## Implementation
 
-- [Board wiring](rtl/grillo.sv) connects the [TMS0270](rtl/tms0270.sv), [keyboard](rtl/grillo_keyboard.sv), power latch and [display](rtl/vfd_video.sv). The English display leaves grid R8 disconnected. A 20 ms window accumulates the lit segments between filament pulses. Video is 320 × 224 at 60.01 Hz with optional line doubling.
+- [Board wiring](rtl/grillo.sv) connects the [TMS0270](rtl/tms0270.sv), [keyboard](rtl/grillo_keyboard.sv), power latch and [display](rtl/vfd_video.sv). The eight-character displays leave grid R8 disconnected. Math uses columns 0, 2–5, 8 and 9 of the keyboard grid and scans On through R6. A 20 ms window accumulates the lit segments between filament pulses. Video is 320 × 224 at 60.01 Hz with optional line doubling.
 - [CD2801 / TMC0281](rtl/rodimus/cd2801.sv) reads the [serial voice memory](rtl/grillo_vsm.sv) and outputs signed 8 kHz mono samples to both MiSTer audio channels. The [chip notes](doc/CHIPS.md) describe the decoder, licenses, packed image and remaining limitations.
 - The Quartus project uses [MiSTer-devel/Template_MiSTer at d6324f2](https://github.com/MiSTer-devel/Template_MiSTer/tree/d6324f239f43d3b357ddcd82326e10533e32af6e), with a 20 MHz board clock and a 40 MHz video clock from the same PLL.
 
@@ -141,6 +179,10 @@ Use Python 3 with Pillow, Icarus Verilog and vvp to capture a frame from the vid
 python3 sim/render.py sim/grillo-fpga.png --scale 3
 python3 sim/render.py sim/speaknspell-1978-fpga.png --english --panel releases/Speak1978.pnl --scale 3
 python3 sim/render.py sim/speaknspell-fpga.png --english --scale 3
+python3 sim/render.py sim/speaknspell-japan-fpga.png --english --panel releases/SpeakJapan.pnl --scale 3
+python3 sim/render.py sim/dictee-magique-fpga.png --french --scale 3
+python3 sim/render.py sim/speaknread-fpga.png --read --scale 3
+python3 sim/render.py sim/speaknmath-fpga.png --math --scale 3
 python3 sim/render.py /tmp/grillo-b.png --focus 11 --pressed
 ```
 
@@ -156,12 +198,12 @@ Run the firmware regression with Verilator 5, a C++20 compiler and your local ar
 python3 sim/firmware.py
 python3 sim/firmware.py --mame ../mame/mame288 --wav roms/Grillo-RTL.wav \
   --patent-wav roms/Grillo-Patent.wav --comparison-wav roms/Grillo-Filter-AB.wav
-for model in snspellua snspelluk snspell; do
+for model in snspellua snspelluk snspell snspelljp snspellfr snread snmath snmatha; do
   python3 sim/firmware.py --model "$model" --mame ../mame/mame288
 done
 ```
 
-The test rejects a corrupted image, boots the correct one, uses the pad to press Go or Via and enter B, powers off with F2, wakes with the pad and resets. The test changes filters twice during playback and records both continuously. The comparison WAV plays five seconds of MAME-compatible RTL, half a second of silence and five seconds of TI patent RTL at the same gain. The MAME regression schedules Go or Via one video frame ahead in MAME to select the same word. It compares all 49,000 signed samples after matching the speaker gain. MAME marks speech imperfect on all four sets, so agreement with it leaves physical speaker fidelity unverified.
+The test rejects a corrupted image, boots the correct one, presses Go, powers off with F2, wakes with the pad and resets. It checks the first exercise on Read and Math and enters B on spelling units. The test changes filters twice during playback and records both continuously. The comparison WAV plays five seconds of MAME-compatible RTL, half a second of silence and five seconds of TI patent RTL at the same gain. The MAME regression schedules Go, Départ or Via one video frame ahead in MAME to select the same word. It compares 64,000 signed samples on Read and Math and 49,000 on each spelling unit after matching the speaker gain. MAME marks speech imperfect on all nine sets, so agreement with it leaves physical speaker fidelity unverified.
 
 To verify or update the offline panel after changing the RTL, run these from the project root.
 
