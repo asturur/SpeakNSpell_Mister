@@ -1,9 +1,11 @@
 """Generate the MiSTer panel's indexed tiles and VFD stencil."""
 import argparse
 import math
+from zlib import crc32
 from pathlib import Path
 
-from panel_layout import HEIGHT, WIDTH, NAMES, key_origin, rtl_header, segment_stencil
+from panel_layout import (HEIGHT, WIDTH, KEY_W, KEY_H, CAP_INSET, NAMES,
+                          key_origin, rtl_header, segment_stencil)
 
 OUT = Path(__file__).resolve().parents[1] / "rtl/panel"
 
@@ -24,8 +26,6 @@ SMALL = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ", [
     "031c03","191513",
 ]))
 
-SMALL[" "] = "00"
-US_LABELS = ["OFF", "GO", "REPLAY", "REPEAT", "CLUE", "MYSTERY", "CODE", "LETTER", "SAY IT", "SPELL"]
 
 INK = "201d34"
 CREAM = "fff6da"
@@ -67,6 +67,31 @@ def sprite(x, y, rows, colors):
                 canvas[y+j][x+i] = colors[ch]
 
 
+def english_logo():
+    # Keep the handle out of the picture. Fit the two-colour badge
+    # between the speaker vents in the space above the glass.
+    box(86, 2, 148, 21, "9e1d30", 5)
+    box(87, 2, 146, 20, "ffca21", 4)
+    box(91, 3, 138, 1, "ffea66")
+    glyphs = {
+        "S": ["..####.", ".##..##", ".##....", "..####.", ".....##", ".##..##", "..####."],
+        "p": [".......", ".......", "#####..", ".##.##.", ".##.##.", ".####..", ".##....", "####..."],
+        "e": ["......", "......", ".####.", "##..##", "######", "##....", ".####."],
+        "a": ["......", "......", ".####.", "....##", ".#####", "##..##", ".#####"],
+        "k": ["###...", ".##...", ".##.##", ".####.", ".###..", ".####.", "###.##"],
+        "l": ["###.", ".##.", ".##.", ".##.", ".##.", ".##.", "####"],
+        "&": ["..###..", ".##.##.", ".####..", "..##.##", ".##.##.", "##..##.", ".###.##"],
+    }
+    for word, positions, color in (("Speak", (89,104,117,130,143), "bd3420"),
+                                   ("&", (155,), "14528f"),
+                                   ("Spell", (170,185,198,211,220), "14528f")):
+        for ch, x in zip(word, positions):
+            for j, line in enumerate(glyphs[ch]):
+                for i, pixel in enumerate(line):
+                    if pixel == "#":
+                        box(x+2*i, 5+2*j, 2, 2, color)
+
+
 def header(english):
     # Moulded red housing and two slotted speaker grilles.
     box(0, 0, 320, HEIGHT, "891b30", 9)
@@ -81,8 +106,7 @@ def header(english):
             box(x+1, 7+j*4, 62, 2, "551c2a", 1)
 
     if english:
-        text(161, 14, "SPEAK & SPELL", "9e1d30", 2)
-        text(160, 13, "SPEAK & SPELL", LEMON, 2)
+        english_logo()
     else:
         # Custom lettering for the lowercase wordmark.
         logo = [
@@ -162,7 +186,7 @@ def icon(cx, cy, name):
         text(cx,cy,{"APOSTROFO":"'","MODULI":"#","CANCELLA":"X"}.get(name,name),CREAM,2)
 
 
-def keyboard(english):
+def italian_keyboard():
     box(5, 83, 310, 129, "a32030", 12)
     box(6, 83, 308, 127, "72b12c", 11)
     box(7, 83, 306, 125, LEMON, 10)
@@ -180,7 +204,7 @@ def keyboard(english):
     for i, name in enumerate(NAMES):
         x, y = key_origin(i)
         if i < 10:
-            text(x+12,y-6,US_LABELS[i] if english else name,INK,small=True)
+            text(x+12,y-6,name,INK,small=True)
         style = 'red' if i == 0 or i >= 36 else 'green' if i == 9 else 'gold' if i < 10 else 'blue'
         rim, shadow, shine, face = colors[style]
         box(x,y+1,25,22,"b84b26",3)
@@ -191,21 +215,145 @@ def keyboard(english):
         icon(x+12,y+10,name)
 
 
+def english_icon(cx, cy, index):
+    def mark(rows):
+        sprite(cx-len(rows[0])//2, cy-len(rows)//2, rows, {"#": INK})
+
+    if index == 0:
+        mark([".###..####.####", "#####.####.####", "##.##.##...##..",
+              "##.##.###..###.", "##.##.###..###.", "##.##.##...##..",
+              "#####.##...##..", ".###..##...##.."])
+    elif index == 1:
+        mark([".#####...####.", "#######.######", "##......##..##", "##......##..##",
+              "##..###.##..##", "##..###.##..##", "##...##.##..##", "##...##.##..##",
+              "#######.######", ".#####...####."])
+    elif index == 9:
+        mark([".####..##...##", "######.###..##", "##..##.###..##", "##..##.####.##",
+              "##..##.#######", "##..##.#######", "##..##.##.####", "##..##.##..###",
+              "######.##..###", ".####..##...##"])
+    elif index == 2:
+        mark(["...#########..", "...##########.", "..........####", "...........###",
+              "....#......###", "..###.....####", ".############.", "############..",
+              ".####.........", "...##.........", "....#........."])
+    elif index in (3, 36):
+        for dx in ((-3, 3) if index == 3 else (0,)):
+            for dy in range(8):
+                box(cx+dx+1-dy//2, cy-4+dy, 3, 1, INK)
+    elif index == 4:
+        box(cx-7, cy-1, 15, 3, INK)
+    elif index in (5, 6):
+        icon(cx, cy, NAMES[index])
+    elif index == 7:
+        for dx, dy in ((0,-3), (-5,3), (5,3)):
+            text(cx+dx, cy+dy, "?", INK)
+    elif index == 8:
+        for dx in (-5, 2):
+            box(cx+dx, cy-6, 4, 4, INK, 1)
+        for j, width in enumerate((15,15,13,13,11,9,5)):
+            box(cx-width//2, cy+j, width, 1, INK)
+    elif index == 38:
+        for j in range(12):
+            box(cx-7+j, cy-6+j, 3, 1, INK)
+    elif index == 39:
+        for j in range(8):
+            box(cx-j*3//4, cy-7+j, 1+2*(j*3//4), 1, INK)
+        box(cx-2, cy, 5, 7, INK)
+    else:
+        text(cx, cy, "#" if index == 37 else NAMES[index], INK, 2)
+
+
+def round_inset(width, height, dy):
+    # Sample at pixel centres so the top and bottom have no single-pixel tips.
+    v = (2*dy+1-height)/height
+    return round(width * (1-math.sqrt(1-v*v)) / 2)
+
+
+def disc(cx, y, w, h, color):
+    for j in range(h):
+        inset = round_inset(w, h, j)
+        box(cx-w//2+inset, y+j, w-2*inset, 1, color)
+
+
+def english_keyboard(round_keys):
+    # The 1978 and 1980 legends and contact centres are identical.
+    if round_keys:
+        box(5, 82, 310, 139, "ffca21", 12)
+        box(9, 83, 302, 136, "c6301c", 10)
+        box(12, 90, 296, 121, "206eb4", 8)
+    else:
+        box(10, 89, 300, 123, INK, 9)
+        box(12, 91, 296, 119, "075eac", 7)
+    for i, label in ((5,"MYSTERY"), (6,"SECRET"), (8,"SAY")):
+        text(key_origin(i)[0]+12, 86, label, LEMON, small=True)
+    for i, label in enumerate(("REPLAY","REPEAT","CLUE","WORD","CODE","LETTER","IT","SPELL"), 2):
+        text(key_origin(i)[0]+12, 95, label, LEMON, small=True)
+    for i, label in enumerate(("MODULE","ERASE","ENTER"), 37):
+        text(key_origin(i)[0]+12, 206, label, LEMON, small=True)
+    text(key_origin(37)[0]+12, 215, "SELECT", LEMON, small=True)
+
+    for i, name in enumerate(NAMES):
+        x, y = key_origin(i)
+        cx = x + 12
+        vowel = name in ("A","E","I","O","U")
+        action = i < 10 or i >= 36
+        if round_keys:
+            if vowel:
+                disc(cx, y-2, 27, 26, "ef3423")
+            dark, face, glint = (("962020","ef4029","ff8a59") if action else
+                                 ("ad4b1a","ffa02c","ffdc71"))
+            disc(cx, y, 23, 22, INK)
+            disc(cx, y+1, 21, 20, dark)
+            disc(cx, y+1, 19, 18, glint)
+            disc(cx, y+2, 19, 18, face)
+        else:
+            dark, face, glint = (("bc2026","f03b32","ff7660") if action else
+                                 ("c3ad1b","f7ee29","fff780") if vowel else
+                                 ("be4d12","ff8019","ffb447"))
+            box(x, y, 25, 22, INK, 4)
+            box(x+1, y+1, 23, 20, dark, 3)
+            box(x+1, y+1, 23, 18, glint, 3)
+            box(x+2, y+2, 21, 17, face, 2)
+        english_icon(cx, y+11, i)
+
+
+def draw(model):
+    header(model != "Grillo")
+    if model == "Grillo":
+        italian_keyboard()
+    else:
+        english_keyboard(model == "Speak1978")
+
+
+def panel_rom(model):
+    """SNP1, 64 RGB triples, 320x224 indexed pixels with key mask, CRC32."""
+    draw(model)
+    palette = sorted({c for line in canvas for c in line})
+    assert len(palette) <= 64
+    indices = {color: i for i, color in enumerate(palette)}
+    pixels = bytearray(indices[c] for line in canvas for c in line)
+    for i in range(len(NAMES)):
+        x, y = key_origin(i)
+        w, h = KEY_W-2*CAP_INSET, KEY_H-2*CAP_INSET
+        for dy in range(h):
+            edge_y = min(dy, h-1-dy)
+            if model == "Speak1978":
+                inset = 1 + round_inset(w-2, h, dy)
+            else:
+                inset = max(0, 3-edge_y)
+            for dx in range(inset, w-inset):
+                pixels[(y+dy)*WIDTH+x+dx] |= 0x40
+    data = b"SNP1" + bytes.fromhex("".join(palette)).ljust(192, b"\0") + pixels
+    return data + crc32(data).to_bytes(4, "little")
+
+
 def build():
-    header(False)
-    keyboard(False)
-    italian = [row[:] for row in canvas]
-    header(True)
-    keyboard(True)
-    # Only the heading and top legends differ. Share all lower rows.
-    assert italian[100:] == canvas[100:]
-    palette = sorted({c for line in italian + canvas for c in line})
+    draw("Grillo")
+    palette = sorted({c for line in canvas for c in line})
     tiles, layout = {}, []
-    for panel in (italian, canvas[:100]):
-        for y in range(0,len(panel),4):
-            for x in range(0,WIDTH,4):
-                tile = tuple(palette.index(c) for line in panel[y:y+4] for c in line[x:x+4])
-                layout.append(tiles.setdefault(tile,len(tiles)))
+    for y in range(0,HEIGHT,4):
+        for x in range(0,WIDTH,4):
+            tile = tuple(palette.index(c) for line in canvas[y:y+4] for c in line[x:x+4])
+            layout.append(tiles.setdefault(tile,len(tiles)))
     assert len(tiles) <= 1024 and len(palette) <= 64
     print(f"{len(tiles)} tiles, {len(palette)} colors")
     # Fixed ROM depths leave room for edits without changing the RTL.
@@ -235,3 +383,12 @@ if __name__ == "__main__":
                 raise SystemExit(f"Regenerate {path} with tools/panel_art.py")
         else:
             path.write_text(data)
+
+    for model in ("Grillo", "Speak1978", "Speak1980"):
+        path = OUT.parents[1] / "releases" / (model + ".pnl")
+        data = panel_rom(model)
+        if args.check:
+            if path.read_bytes() != data:
+                raise SystemExit(f"Regenerate {path} with tools/panel_art.py")
+        else:
+            path.write_bytes(data)

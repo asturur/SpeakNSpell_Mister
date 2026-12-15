@@ -8,7 +8,13 @@ reg [39:0] pressed = 40'b1 << 11;
 wire ce, hs, vs, hb, vb;
 wire [23:0] rgb;
 always #1 clk = ~clk;
+reg io_clk = 0, download = 0, wr = 0;
+reg [26:0] addr;
+reg [7:0] data;
+always #2 io_clk = ~io_clk;
 vfd_video dut (
+	.io_clk(io_clk), .panel_download(download), .panel_clear(1'b0),
+	.io_wr(wr), .io_addr(addr), .io_data(data),
 	.clk(clk), .digits(digits), .english(english),
 	.focus(focus), .pressed(pressed),
 	.ce_pix(ce), .hs(hs), .vs(vs), .hblank(hb), .vblank(vb), .rgb(rgb)
@@ -34,7 +40,29 @@ always @(posedge clk) if (dut.tick && dut.active) begin
 end
 
 integer capture = 0;
-string path;
+string path, panel_path;
+reg [7:0] bytes [0:71880];
+task load_panel(input string filename);
+	integer fd, i;
+	begin
+		fd = $fopen(filename, "rb");
+		if (!fd || $fread(bytes,fd) != 71880) $fatal(1,"bad panel file %s",filename);
+		$fclose(fd);
+		@(negedge io_clk);
+		download = 1;
+		wr = 1;
+		for (i = 0; i < 71880; i = i+1) begin
+			addr = i;
+			data = bytes[i];
+			@(negedge io_clk);
+		end
+		download = 0;
+		wr = 0;
+		repeat (3) @(negedge io_clk);
+		if (!dut.artwork.valid) $fatal(1,"panel rejected");
+	end
+endtask
+
 task frame;
 	integer x, y;
 	reg [15:0] seen;
@@ -51,8 +79,8 @@ task frame;
 				if (^rgb === 1'bx || ((hb || vb) && rgb !== 0)) $fatal(1,"invalid pixel");
 				if (!hb && !vb) begin
 					// Sample the cap interiors without pinning a specific palette.
-					if (capture == 0 && y >= 105 && y <= 119 &&
-					    x >= 50 && x <= 66 && rgb !== ~dut.base)
+					if (capture == 0 && y >= 106 && y <= 117 &&
+					    x >= 52 && x <= 64 && rgb !== ~dut.base)
 						$fatal(1,"Via inversion");
 					if (capture == 0 && y == 131 && x == 54 &&
 					    rgb !== ((dut.base >> 1) & 24'h7f7f7f))
@@ -76,6 +104,8 @@ initial begin
 		digits = 0;
 		focus = 39;
 		pressed = 0;
+		load_panel("releases/Speak1978.pnl");
+		if (dut.external_panel) $fatal(1,"panel changed mid-frame");
 		wait (dut.y == 241);
 		digits = {9{16'hffff}};
 		focus = 1;
@@ -97,6 +127,10 @@ initial begin
 			                   144'h0000_00f7_0000_0309_1430_0309_20f3_0039_00ed;
 		if (!$value$plusargs("focus=%d",focus)) focus = 1;
 		if (!$value$plusargs("pressed=%h",pressed)) pressed = 0;
+		if ($value$plusargs("panel=%s",panel_path)) begin
+			load_panel(panel_path);
+			while (!(dut.tick && dut.y == 0 && dut.h == 0)) @(negedge clk);
+		end
 	end
 	frame();
 	if (capture != 0) $fclose(capture);
@@ -104,6 +138,7 @@ initial begin
 		left = 40;
 		stencil_base = 1200;
 		frame();
+		if (!dut.external_panel) $fatal(1,"no panel at next frame");
 		$display("PASS 320x224 panels, fixed 9/8 grids and 40 keys, inverted cursor and all 16 segments");
 	end
 	$finish;

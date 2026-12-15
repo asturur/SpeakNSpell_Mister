@@ -55,6 +55,7 @@ localparam CONF_STR = {
 	"-,Speak & Spell / Grillo;",
 	"F1,BINVSM,Load firmware or VSM;",
 	"F2,VSMBIN,Load module;",
+	"F3,PNL,Load panel;",
 	"O[122:121],Aspect ratio,Original,Full Screen,[ARC1],[ARC2];",
 	"O[7:4],CRT H offset,0,+1,+2,+3,+4,+5,+6,+7,-8,-7,-6,-5,-4,-3,-2,-1;",
 	"O[11:8],CRT V offset,0,+1,+2,+3,+4,+5,+6,+7,-8,-7,-6,-5,-4,-3,-2,-1;",
@@ -123,6 +124,9 @@ grillo grillo (
 );
 
 grillo_video video (
+	.io_clk(clk_sys), .panel_download(ioctl_download && ioctl_index[7:0] == 3),
+	.panel_clear(ioctl_download && ioctl_index[7:0] == 1),
+	.io_wr(ioctl_wr), .io_addr(ioctl_addr), .io_data(ioctl_dout),
 	.clk(clk_video), .scandouble(forced_scandoubler),
 	.hoffset(status[7:4]), .voffset(status[11:8]),
 	.gamma_bus(gamma_bus), .video_clk(CLK_VIDEO), .sl(VGA_SL),

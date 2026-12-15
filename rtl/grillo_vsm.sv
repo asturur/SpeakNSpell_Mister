@@ -34,33 +34,19 @@ reg bundle;
 wire [3:0] pins = busy ? 4'b0 : rom_add;
 wire transfer = busy ? ce_160k : firmware && (m0 || m1);
 
-function automatic [31:0] crc_byte(input [31:0] prev, input [7:0] byte_in);
-	integer i;
-	reg [31:0] c;
-	begin
-		c = prev ^ {24'b0,byte_in};
-		for (i = 0; i < 8; i = i+1)
-			c = (c >> 1) ^ (c[0] ? 32'hedb88320 : 32'd0);
-		crc_byte = c;
-	end
-endfunction
+`include "rtl/crc_byte.svh"
 
 // Preserve the Italian image layout. The second 16 KiB speech ROM
 // follows the program and PLAs in the file but is adjacent on the bus.
 wire second = addr >= 27'h5980 && addr < 27'h9980;
 wire write_byte = download && wr && (addr < 27'h4000 || second);
 wire [14:0] vsm_addr = second ? addr[14:0] - 15'h1980 : addr[14:0];
-// Pair each transport checksum with the expected serial stream.
-reg [31:0] speech_crc;
-always @* begin
-	case (~image_crc)
-		32'hedb15132: speech_crc = 32'hce1e36a1; // 1978 US
-		32'hb7ff4e95: speech_crc = 32'he794d63f; // 1978 UK
-		32'hed8a4b1b: speech_crc = 32'h5a5bf3a7; // 1980 US
-		default: speech_crc = 0;
-	endcase
-end
-wire english_image = length == 16'h9980 && speech_crc != 0;
+// Keep comparisons explicit. Quartus 17's state-table elaborator crashes
+// on a 32-bit case selecting a CRC followed by a conditional comparison.
+wire us78 = ~image_crc == 32'hedb15132;
+wire uk78 = ~image_crc == 32'hb7ff4e95;
+wire us80 = ~image_crc == 32'hed8a4b1b;
+wire english_image = length == 16'h9980 && (us78 || uk78 || us80);
 wire it_image = length == 16'h5980 && ~image_crc == IT_IMAGE_CRC;
 // Slot 2 replaces only the module at 8000-bfff. Mount after the last
 // consecutive byte. A new base firmware ejects the previous module.
@@ -102,7 +88,10 @@ tms6100_vsm #(.vsm_size(49152)) vsm (
 
 // Reflected CRC-32 consumes exactly the LSB-first stream from the VSM.
 wire [31:0] next_crc = (crc >> 1) ^ ((serial ^ crc[0]) ? 32'hedb88320 : 32'd0);
-wire crc_ok = ~next_crc == (english ? speech_crc : EXPECTED_CRC);
+wire crc_ok = (!english && ~next_crc == EXPECTED_CRC) ||
+              (english && ((us78 && ~next_crc == 32'hce1e36a1) ||
+                           (uk78 && ~next_crc == 32'he794d63f) ||
+                           (us80 && ~next_crc == 32'h5a5bf3a7)));
 always @(posedge clk) begin
 	downloading <= download;
 	done <= 0;

@@ -8,6 +8,7 @@ set_global_assignment -name SYSTEMVERILOG_FILE rtl/grillo_pad.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/grillo_keyboard.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/grillo_test.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/grillo.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/panel_rom.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/vfd_video.sv
 set_global_assignment -name VERILOG_FILE rtl/jtframe_resync.v
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/grillo_video.sv

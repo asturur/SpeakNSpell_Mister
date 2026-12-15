@@ -1,25 +1,35 @@
 # SpeakNSpell for MiSTer
 
-The first target is **Il Grillo Parlante**, the Italian Texas Instruments / Clementoni Speak & Spell. The [Datamath hardware survey](https://www.datamath.org/Speech/GrilloParlante.htm) identifies the Type 3 board, nine-character fluorescent display, CD2702 controller, CD2801 speech processor and CD62190 Italian voice memory.
+One MiSTer core runs the 1978 US and UK **Speak & Spell**, the 1980 US revision and **Il Grillo Parlante**. Choose a launcher in **Other** or load a firmware image from the OSD. The core checks the firmware and selects the controller program, speech chip tables and display. Each English launcher also loads its matching keyboard artwork.
 
-**FPGA status** — The board RTL boots the Italian firmware, displays SCRIVI A, speaks and accepts gamepad and keyboard input in simulation. The [first hosted Quartus 17.0.2 build](https://github.com/asturur/SpeakNSpell_Mister/actions/runs/49614516890) passed fitting and timing for the DE10-Nano. The first build booted the Italian firmware and accepted keyboard input on a DE10-Nano. The separate Mac launcher uses MAME.
+The [Datamath hardware survey](https://www.datamath.org/Speech/GrilloParlante.htm) identifies the Italian Type 3 board, nine-character fluorescent display, CD2702 controller, CD2801 speech processor and CD62190 Italian voice memory. The English models use a TMC0281 and an eight-character display.
 
 See the [documentation index](doc/README.md) for hardware references, manuals, patents and implementation notes.
 
 ## MiSTer front panel
 
+**1978 US and UK** use round keys and red rings around the vowels.
+
+![Simulated 1978 panel with SPELL A and Go selected](sim/speaknspell-1978-fpga.png)
+
+**1980 US** has a membrane keypad with yellow vowels.
+
+![Simulated 320×224 English panel with SPELL A and Go selected](sim/speaknspell-fpga.png)
+
+**Il Grillo Parlante** doubles as the built-in startup panel.
+
 ![Simulated 320×224 MiSTer panel with SCRIVI A and Via selected](sim/grillo-fpga.png)
 
-The 4:3 panel fills the screen with the nine live VFD digits and the Italian keyboard. The D-pad moves the selection, wraps at each edge and repeats when held. The selected key shows inverted colors. Held keys dim. Press **A** to hold that key for as long as the button is down. Physical keyboard and pad presses both show on screen.
+All three 4:3 panels have the same 40 key positions. The D-pad moves the selection, wraps at each edge and repeats when held. The selected key shows inverted colors. Held keys dim. Press **A** to hold that key for as long as the button is down. Physical keyboard and pad presses both show on screen.
 
 | Pad | Function |
 | --- | --- |
-| A | Premi, press the selected key |
-| B | Cancella, erase |
-| X | Controllo, submit |
-| Y | Via, start |
+| A | Press the selected key |
+| B | Erase / Cancella |
+| X | Enter / Controllo |
+| Y | Go / Via |
 
-**Via** is selected on reset. Wait for the spoken **SCRIVI A** prompt, then press **A** or **Y** to start dictation. Use the D-pad and **A** to type, then **X** to submit. **Stop** turns the unit off and selects **Scrivi**. Release **A** and press it again to wake the unit.
+**Go** (Via) is selected on reset. Wait for the spoken **SPELL A** or **SCRIVI A** prompt, then press **A** or **Y** to start dictation. Use the D-pad and **A** to type, then **X** to submit. **Off** (Stop) turns the unit off and selects **Spell** (Scrivi). Release **A** and press it again to wake the unit.
 
 ### Position the picture on a CRT
 
@@ -46,37 +56,57 @@ The panel plays back the nine display grids captured from the simulated board fo
 
 ## Build and load on MiSTer
 
-1. Keep your local `snspell.zip` and `snspellit.zip` in `~/.mame/roms-local/`. Run `python3 tools/pack_rom.py` to create `roms/Grillo.bin` (22,912 bytes, CRC32 `5814e52f`). Use `--rompath DIRECTORY` to read another folder. The generated image stays outside Git.
-2. Run `gh workflow run ci_build.yml -f seed=1` or select **Actions → CI Build → Run workflow**. The hosted runner uses Quartus 17.0.2. Download the `SpeakNSpell-seed-1` artifact for `SpeakNSpell.rbf` and check timing in the run summary. The build uses only the source and generated panel tables. Keep the firmware local.
-3. Put the RBF in `_Other` on MiSTer and the BIN in `games/SpeakNSpell`. Launch the core and select **Load Grillo or VSM** in the OSD. Choose **Grillo.bin**. The serial memory check takes about 0.82 seconds. Wait for **SCRIVI A** and the spoken prompt, then press pad **Y** or keyboard **1** for Via. Let speech finish before typing. Press pad **X** or **Enter** to submit.
-4. **Reset** keeps the verified image in memory. Loading a new file replaces it. With no image, the diagnostic displays **GRILLO**, echoes letters and shows function names. **Display → All segments** lights all nine grids.
+Keep your local MAME sets in `~/.mame/roms-local/` or specify `--rompath DIRECTORY`. The packer reads ZIP files and extracted directories, including merged sets under `snspell/`. For a split set keep the parent `snspell.zip` alongside the clone. The generated images stay in the ignored `roms/` directory.
 
-**Speech filter** switches between **MAME** (default) and **TI patent** during playback. Both filters use the same Italian ROM, frame decoder and speaker clipping. The experimental TI filter uses a five-stage multiplier and a 14-bit lattice. Its accuracy against an Italian unit is still unverified.
+| Launcher | Packer command | Image | CRC32 |
+| --- | --- | --- | --- |
+| Speak and Spell US 1978 | `python3 tools/pack_rom.py --model snspellua` | `SpeakNSpell1978.bin` | `edb15132` |
+| Speak and Spell UK 1978 | `python3 tools/pack_rom.py --model snspelluk` | `SpeakNSpellUK.bin` | `b7ff4e95` |
+| Speak and Spell US 1980 | `python3 tools/pack_rom.py --model snspell` | `SpeakNSpell.bin` | `ed8a4b1b` |
+| Il Grillo Parlante | `python3 tools/pack_rom.py` | `Grillo.bin` | `5814e52f` |
 
-| PC keyboard | Grillo Parlante |
-| --- | --- |
-| A–Z, apostrophe | Letters and apostrophe |
-| Backspace or Delete | Cancella |
-| Enter or keypad Enter | Controllo |
-| F1 or 9 | Scrivi / power on |
-| F2 | Stop / power off |
-| 0 | Moduli |
-| 1 or Home, 2, 3, 4 | Via, Ritorno, Replica, Aiuto |
-| 5, 6, 7, 8 | Indovina, Codice, Alfabeto, Ripeti |
+1. Run the packer for each version you own. English images are 39,296 bytes. Existing 22,912-byte Italian images still work.
+2. Build with `gh workflow run ci_build.yml --ref main -f seed=1`. The hosted runner uses Quartus 17.0.2 with source and generated panel tables only. Check timing and download the `SpeakNSpell-seed-1` artifact.
+3. Put `SpeakNSpell.rbf` and the matching [MGL launchers](releases/) in `_Other/` on MiSTer. Put the BIN files and the [panel files](releases/) in `games/SpeakNSpell/`. Both 1978 launchers use `Speak1978.pnl`. The 1980 launcher uses `Speak1980.pnl`. The Italian launcher can use the built-in panel without a separate file.
+4. Choose a launcher. For manual loading open the RBF, use **Load firmware or VSM**, then **Load panel** for the matching English artwork. Verification takes about 1.64 seconds for English or 0.82 seconds for Italian. **Reset** keeps the verified firmware and artwork. Loading new firmware restores the built-in panel until the next panel download.
 
-**Load Grillo or VSM** also accepts a standalone raw 16,384-byte Italian CD62190 speech dump for diagnostics only, with a `.bin` or `.vsm` extension. The diagnostic reads the entire memory through the serial pin and shows **ROM OK** for CRC32 `63832002` or **ROM ERROR** otherwise. No firmware, speech data or cartridges are included. SuperModulo is a separate expansion and is currently unsupported.
+**Speech filter** switches between **MAME** (default) and **TI patent** during playback. Both filters use the selected model's speech data, frame decoder and speaker clipping. The experimental TI filter uses a five-stage multiplier and a 14-bit lattice. Its accuracy against a physical unit is unverified.
 
-## How the panel reaches the screen
+| PC keyboard | Speak & Spell | Grillo Parlante |
+| --- | --- | --- |
+| A–Z, apostrophe | Letters and apostrophe | Letters and apostrophe |
+| Backspace or Delete | Erase | Cancella |
+| Enter or keypad Enter | Enter | Controllo |
+| F1 or 9 | Spell / power on | Scrivi / power on |
+| F2 | Off | Stop |
+| 0 | Module Select | Moduli |
+| 1 or Home, 2, 3, 4 | Go, Replay, Repeat, Clue | Via, Ritorno, Replica, Aiuto |
+| 5, 6, 7, 8 | Mystery Word, Secret Code, Letter, Say It | Indovina, Codice, Alfabeto, Ripeti |
 
-The [artwork generator](tools/panel_art.py) draws a 320 × 224 canvas once, splits it into 4 × 4 pixel tiles and removes duplicates. Quartus embeds the [resulting tables](rtl/panel/) in the RBF. The panel works without an SD card artwork file or a firmware image.
+### Expansion modules
 
-For each visible pixel at `(x, y)`, [vfd_video](rtl/vfd_video.sv) performs three pipelined lookups.
+Load the firmware first. Choose **Load module** in the OSD and select a raw 16,384-byte module with a `.vsm` or `.bin` extension. This restarts the unit with the module connected. After the prompt, press **0** or the **#** key on the panel. Reset keeps the module. Reloading the firmware ejects it. The module slot checks length and sequential writes only. A module for another language may give unexpected results. The 1978 US firmware can produce gibberish if you press Module Select with the slot empty.
 
-1. Read the tile ID from `map[(y >> 2) * 80 + (x >> 2)]`.
-2. Read the color index from `tiles[tile_id * 16 + (y & 3) * 4 + (x & 3)]`.
-3. Read the 24-bit RGB color from `palette[color_index]`.
+The serial bus tests use synthetic module data. Actual cartridges and the Italian SuperModulo still need testing. No firmware, speech data or cartridges are included.
 
-The VFD, key selection and press feedback are live overlays. Each VFD cell reuses the same 30 × 40 stencil. A stencil pixel selects one bit of that digit's 16-bit mask and a glow intensity. Changing a letter only changes the mask. The renderer samples all nine masks and the keyboard state at the start of each frame.
+### Diagnostic mode
+
+Without firmware the Italian diagnostic displays **GRILLO**, echoes letters and shows function names. **Display → All segments** lights all grids on the selected panel. **Load firmware or VSM** also accepts a standalone 16,384-byte CD62190 speech dump for diagnostics. The diagnostic reads the entire memory through the serial pin and shows **ROM OK** for CRC32 `63832002` or **ROM ERROR** otherwise.
+
+## Loadable panel ROMs
+
+Use **Load panel** to try a different `.pnl` without restarting the game or changing the voice. Each file contains the artwork and the key outlines for selection and press feedback. Only one downloadable panel occupies FPGA memory. More panels take space only on the SD card.
+
+The [panel loader](rtl/panel_rom.sv) receives a 71,880-byte file in MiSTer slot 3. It checks sequential addresses, size, signature, reserved bits and CRC before switching to the new artwork at a frame boundary. During a transfer or after a failed check it uses the built-in Italian [tile map](rtl/panel/). Slot 1 is reserved for firmware and slot 2 for an expansion module.
+
+| Byte offset | Size | Data |
+| ---: | ---: | --- |
+| 0 | 4 | ASCII `SNP1` |
+| 4 | 192 | 64 RGB triples, 8 bits per channel |
+| 196 | 71,680 | 320 × 224 pixels in row order. Bits 0–5 index the palette, bit 6 marks the key face, bit 7 must be zero |
+| 71,876 | 4 | Little-endian CRC32 of all preceding bytes |
+
+The VFD, key selection and press feedback are live overlays. Each VFD cell uses the 30 × 40 stencil for the selected display. A stencil pixel selects one bit of that digit's 16-bit mask and a glow intensity. Changing a letter only changes the mask. The renderer samples the model, digit masks and keyboard state at the start of each frame.
 
 [SpeakNSpell.sv](SpeakNSpell.sv) sends RGB, sync, active video and pixel enable to the template's [sys_top](sys/sys_top.v), which handles HDMI scaling and analog output. The default HDMI aspect ratio is 4:3.
 
@@ -86,16 +116,17 @@ Edit [panel_art.py](tools/panel_art.py) for visual changes. Keep [panel_layout.p
 
 | Area | Origin (x, y) | Size | Arrangement |
 | --- | --- | --- | --- |
-| VFD | (25, 33) | 270 × 40 | Nine 30 × 40 cells, left to right |
+| English VFD | (40, 33) | 240 × 40 | Eight 30 × 40 cells, left to right |
+| Italian VFD | (25, 33) | 270 × 40 | Nine 30 × 40 cells, left to right |
 | Keyboard | (15, 99) | 290 × 104 | Ten columns and four rows of 29 × 26 cells |
 | First key cap | (17, 101) | 25 × 22 | Two-pixel inset in each cell |
 
-Regenerate with `python3 tools/panel_art.py` and run `./sim/test.sh`. The [video test](sim/video_tb.sv) independently checks the positions and cell sizes, so regenerating the assets cannot silently move the controls. Refresh the preview with the render command below.
+Regenerate with `python3 tools/panel_art.py` and run `./sim/test.sh`. Copy the updated `.pnl` from `releases/` to MiSTer and use **Load panel** to see it. Only changes to the built-in startup art or display geometry require a new RBF. The [video test](sim/video_tb.sv) independently checks the positions and cell sizes, so regenerating the assets cannot silently move the controls. Refresh the preview with the render command below.
 
 ## Implementation
 
-- [Board wiring](rtl/grillo.sv) connects the [TMS0270](rtl/tms0270.sv), [keyboard](rtl/grillo_keyboard.sv), power latch and [display](rtl/vfd_video.sv). The firmware strobes nine grids. A 20 ms window accumulates the lit segments between filament pulses. Video is 320 × 224 at 60.01 Hz with optional line doubling.
-- [CD2801](rtl/rodimus/cd2801.sv) reads the [serial voice memory](rtl/grillo_vsm.sv) and outputs signed 8 kHz mono samples to both MiSTer audio channels. The [chip notes](doc/CHIPS.md) describe the decoder, licenses, packed image and remaining limitations.
+- [Board wiring](rtl/grillo.sv) connects the [TMS0270](rtl/tms0270.sv), [keyboard](rtl/grillo_keyboard.sv), power latch and [display](rtl/vfd_video.sv). The English display leaves grid R8 disconnected. A 20 ms window accumulates the lit segments between filament pulses. Video is 320 × 224 at 60.01 Hz with optional line doubling.
+- [CD2801 / TMC0281](rtl/rodimus/cd2801.sv) reads the [serial voice memory](rtl/grillo_vsm.sv) and outputs signed 8 kHz mono samples to both MiSTer audio channels. The [chip notes](doc/CHIPS.md) describe the decoder, licenses, packed image and remaining limitations.
 - The Quartus project uses [MiSTer-devel/Template_MiSTer at d6324f2](https://github.com/MiSTer-devel/Template_MiSTer/tree/d6324f239f43d3b357ddcd82326e10533e32af6e), with a 20 MHz board clock and a 40 MHz video clock from the same PLL.
 
 [Video output](rtl/grillo_video.sv) uses `arcade_video` and [jtframe_resync](rtl/jtframe_resync.v) from the local `jtpublicfork` checkout at `37013d049` (JTFRAME paths `target/mister/hdl/sys/arcade_video.v` and `hdl/video/jtframe_resync.v`). The template retains its own `screen_rotate`. The resync module defaults to 320-pixel timing, with a defined initial field. The mixer receives 24-bit RGB, separate blanking, gamma controls and the MiSTer forced scandoubler setting.
@@ -108,6 +139,8 @@ Use Python 3 with Pillow, Icarus Verilog and vvp to capture a frame from the vid
 
 ```sh
 python3 sim/render.py sim/grillo-fpga.png --scale 3
+python3 sim/render.py sim/speaknspell-1978-fpga.png --english --panel releases/Speak1978.pnl --scale 3
+python3 sim/render.py sim/speaknspell-fpga.png --english --scale 3
 python3 sim/render.py /tmp/grillo-b.png --focus 11 --pressed
 ```
 
@@ -117,15 +150,18 @@ Run `./sim/test.sh` with Python 3, Icarus Verilog and vvp. The tests cover the b
 
 Run `./sim/test_mixer.sh` with Verilator 5 and a C++20 compiler to compare the native and line-doubled MiSTer video against the panel pixels at neutral and extreme CRT offsets.
 
-Run the firmware regression with Verilator 5, a C++20 compiler and your local archives. The second command also compares the default filter with MAME 0.288 and records both filters for listening.
+Run the firmware regression with Verilator 5, a C++20 compiler and your local archives. The second command compares the default filter with MAME 0.288 and records both filters for listening.
 
 ```sh
 python3 sim/firmware.py
 python3 sim/firmware.py --mame ../mame/mame288 --wav roms/Grillo-RTL.wav \
   --patent-wav roms/Grillo-Patent.wav --comparison-wav roms/Grillo-Filter-AB.wav
+for model in snspellua snspelluk snspell; do
+  python3 sim/firmware.py --model "$model" --mame ../mame/mame288
+done
 ```
 
-The test rejects a corrupted image, boots the correct one, uses the pad to press Via and enter B, powers off with F2, wakes with the pad and resets. The test changes filters twice during playback and records both continuously. The comparison WAV plays five seconds of MAME-compatible RTL, half a second of silence and five seconds of TI patent RTL at the same gain. The MAME regression schedules Via one video frame ahead in MAME to select the same word. It compares all 49,000 signed samples after matching the speaker gain. MAME marks Italian speech imperfect, so agreement with it leaves physical speaker fidelity unverified.
+The test rejects a corrupted image, boots the correct one, uses the pad to press Go or Via and enter B, powers off with F2, wakes with the pad and resets. The test changes filters twice during playback and records both continuously. The comparison WAV plays five seconds of MAME-compatible RTL, half a second of silence and five seconds of TI patent RTL at the same gain. The MAME regression schedules Go or Via one video frame ahead in MAME to select the same word. It compares all 49,000 signed samples after matching the speaker gain. MAME marks speech imperfect on all four sets, so agreement with it leaves physical speaker fidelity unverified.
 
 To verify or update the offline panel after changing the RTL, run these from the project root.
 

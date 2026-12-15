@@ -4,6 +4,9 @@ module vfd_video (
 	input          clk,
 	input  [143:0] digits,
 	input          english,
+	input          io_clk, panel_download, panel_clear, io_wr,
+	input   [26:0] io_addr,
+	input    [7:0] io_data,
 	input    [5:0] focus,
 	input   [39:0] pressed,
 	output         ce_pix,
@@ -53,9 +56,9 @@ always @(posedge clk) begin
 	end
 end
 
-// The background is a 4x4 tile map. No frame buffer or external RAM.
+// Built-in Italian panel for startup and standalone firmware downloads.
 // Generate these files with tools/panel_art.py.
-reg [9:0] tile_map [0:6479];
+reg [9:0] tile_map [0:4479];
 reg [5:0] tiles [0:16383];
 reg [23:0] palette [0:63];
 reg [6:0] segments [0:2*DIGIT_W*DIGIT_H-1];
@@ -91,9 +94,17 @@ end
 wire glass = h >= glass_x && h < glass_end && y >= VFD_Y && y < VFD_Y+{3'd0,DIGIT_H};
 wire [5:0] dy = y[5:0] - VFD_Y[5:0];
 wire [11:0] stencil_addr = glass ? (us ? 12'd1200 : 12'd0) + dy*DIGIT_W + {7'd0,dx} : 0;
-// The US map stores just the top 100 lines after the full Italian map.
-wire [12:0] map_start = us && y < 100 ? 13'd4480 : 13'd0;
-wire [12:0] tile_addr = active ? map_start + y[7:2]*13'd80 + {6'd0,h[8:2]} : 0;
+wire [12:0] tile_addr = active ? y[7:2]*13'd80 + {6'd0,h[8:2]} : 0;
+
+wire external_panel, panel_cap;
+wire [23:0] panel_rgb;
+wire [16:0] pixel_addr = active ? y*17'd320 + {8'd0,h} : 0;
+panel_rom artwork (
+	.io_clk(io_clk), .download(panel_download), .clear(panel_clear), .wr(io_wr),
+	.addr(io_addr), .data(io_data), .clk(clk), .pixel_addr(pixel_addr),
+	.frame_start(tick && h == 0 && y == 0),
+	.enabled(external_panel), .cap(panel_cap), .rgb(panel_rgb)
+);
 
 wire keypad = h >= KEY_X && h < KEY_END && y >= KEY_Y && y < ROW3+PITCH_Y;
 wire [5:0] row_base = y < ROW1 ? 0 : y < ROW2 ? 10 : y < ROW3 ? 20 : 30;
@@ -103,7 +114,8 @@ wire [4:0] ky = y[4:0] - row_y[4:0];
 wire [4:0] edge_x = kx < KEY_W/2 ? kx : KEY_W-1'b1-kx;
 wire [4:0] edge_y = ky < KEY_H/2 ? ky : KEY_H-1'b1-ky;
 wire [5:0] corner = {1'b0,edge_x} + {1'b0,edge_y};
-wire cap = keypad && edge_x >= CAP_INSET && edge_y >= CAP_INSET && corner >= 7;
+wire cap = keypad && (external_panel ||
+                      (edge_x >= CAP_INSET && edge_y >= CAP_INSET && corner >= 7));
 
 // Three synchronous ROM reads. Delay CE, sync and blanking together.
 reg [4:0] timing1 = 0, timing2 = 0, timing3 = 0;
@@ -132,11 +144,11 @@ always @(posedge clk) begin
 	color <= tiles[{tile,offset}];
 	level2 <= glass1 ? stencil[6:4] : 0;
 	lit2 <= bars[stencil[3:0]];
-	focus2 <= focus1;
-	press2 <= press1;
+	focus2 <= focus1 && (!external_panel || panel_cap);
+	press2 <= press1 && (!external_panel || panel_cap);
 
 	timing3 <= timing2;
-	base <= palette[color];
+	base <= external_panel ? panel_rgb : palette[color];
 	level3 <= level2;
 	lit3 <= lit2;
 	focus3 <= focus2;

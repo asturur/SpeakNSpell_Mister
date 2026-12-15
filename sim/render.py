@@ -10,7 +10,8 @@ ROOT = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("output", type=Path)
 parser.add_argument("--focus", type=int, choices=range(40), default=1, metavar="KEY")
-parser.add_argument("--english", action="store_true")
+parser.add_argument("--english", action="store_true", help="use the eight-digit English VFD")
+parser.add_argument("--panel", type=Path, help="override the default panel ROM")
 parser.add_argument("--pressed", action="store_true", help="hold the selected key")
 parser.add_argument("--digits", help="nine 16-bit VFD masks, leftmost digit first")
 parser.add_argument("--scale", type=int, default=1)
@@ -19,10 +20,13 @@ with tempfile.TemporaryDirectory() as tmp:
     sim = Path(tmp) / "video"
     raw = Path(tmp) / "frame.rgb"
     subprocess.run(["iverilog", "-g2012", "-s", "video_tb", "-o", sim,
-                    "rtl/vfd_video.sv", "sim/video_tb.sv"], cwd=ROOT, check=True)
+                    "rtl/panel_rom.sv", "rtl/vfd_video.sv", "sim/video_tb.sv"], cwd=ROOT, check=True)
     command = ["vvp", sim, f"+rgb={raw}", f"+focus={args.focus}"]
     if args.english:
         command.append("+english")
+    panel = args.panel or (ROOT / "releases/Speak1980.pnl" if args.english else None)
+    if panel:
+        command.append(f"+panel={panel.resolve()}")
     if args.pressed:
         command.append(f"+pressed={1 << args.focus:x}")
     if args.digits:

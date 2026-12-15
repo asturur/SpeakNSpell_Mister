@@ -8,6 +8,8 @@ wire ce, de, hs, vs;
 wire [23:0] rgb;
 always #1 clk = ~clk;
 grillo_video dut (
+	.io_clk(clk), .panel_download(1'b0), .panel_clear(1'b0),
+	.io_wr(1'b0), .io_addr(27'd0), .io_data(8'd0),
 	.english(1'b0),
 	.clk(clk), .scandouble(doubled), .hoffset(hoffset), .voffset(voffset),
 	.digits(144'h0000_00f7_0000_0309_1430_0309_20f3_0039_00ed),
