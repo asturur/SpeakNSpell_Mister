@@ -1,7 +1,7 @@
 """Fixed 4:3 panel geometry. Artwork changes belong in panel_art.py."""
 import math
 
-WIDTH, HEIGHT = 320, 240
+WIDTH, HEIGHT = 320, 224
 NAMES = ["STOP", "VIA", "RITORNO", "REPLICA", "AIUTO", "INDOVINA", "CODICE",
          "ALFABETO", "RIPETI", "SCRIVI", *"ABCDEFGHIJKLMNOPQRSTUVWXYZ",
          "APOSTROFO", "MODULI", "CANCELLA", "CONTROLLO"]

@@ -30,7 +30,6 @@ assign {SD_SCK, SD_MOSI, SD_CS} = 'Z;
 assign {SDRAM_DQ, SDRAM_A, SDRAM_BA, SDRAM_CLK, SDRAM_CKE, SDRAM_DQML, SDRAM_DQMH, SDRAM_nWE, SDRAM_nCAS, SDRAM_nRAS, SDRAM_nCS} = 'Z;
 assign {DDRAM_CLK, DDRAM_BURSTCNT, DDRAM_ADDR, DDRAM_DIN, DDRAM_BE, DDRAM_RD, DDRAM_WE} = '0;
 
-assign VGA_SL = 0;
 assign VGA_F1 = 0;
 assign VGA_SCALER  = 0;
 assign VGA_DISABLE = 0;
@@ -56,6 +55,8 @@ localparam CONF_STR = {
 	"-,Il Grillo Parlante;",
 	"F1,BINVSM,Load Grillo or VSM;",
 	"O[122:121],Aspect ratio,Original,Full Screen,[ARC1],[ARC2];",
+	"O[7:4],CRT H offset,0,+1,+2,+3,+4,+5,+6,+7,-8,-7,-6,-5,-4,-3,-2,-1;",
+	"O[11:8],CRT V offset,0,+1,+2,+3,+4,+5,+6,+7,-8,-7,-6,-5,-4,-3,-2,-1;",
 	"O[2],Display,Normal,All segments;",
 	"O[3],Speech filter,MAME,TI patent;",
 	"-;",
@@ -65,12 +66,14 @@ localparam CONF_STR = {
 	"V,v",`BUILD_DATE
 };
 
-wire clk_sys;
+wire clk_sys, clk_video;
+wire [21:0] gamma_bus;
 wire locked;
 pll pll (
 	.refclk(CLK_50M),
 	.rst(1'b0),
 	.outclk_0(clk_sys),
+	.outclk_1(clk_video),
 	.locked(locked)
 );
 
@@ -90,7 +93,7 @@ hps_io #(.CONF_STR(CONF_STR)) hps_io (
 	.clk_sys(clk_sys),
 	.HPS_BUS(HPS_BUS),
 	.EXT_BUS(),
-	.gamma_bus(),
+	.gamma_bus(gamma_bus),
 	.forced_scandoubler(forced_scandoubler),
 	.buttons(buttons),
 	.status(status),
@@ -104,7 +107,6 @@ hps_io #(.CONF_STR(CONF_STR)) hps_io (
 wire [1:0] ar = status[122:121];
 assign VIDEO_ARX = (!ar) ? 13'd4 : (ar - 1'd1);
 assign VIDEO_ARY = (!ar) ? 13'd3 : 13'd0;
-assign CLK_VIDEO = clk_sys;
 
 wire reset = RESET | ~locked | status[0] | buttons[1];
 wire [143:0] digits;
@@ -117,8 +119,10 @@ grillo grillo (
 	.digits(digits), .powered(LED_USER), .audio(audio)
 );
 
-vfd_video video (
-	.clk(clk_sys), .scandouble(forced_scandoubler),
+grillo_video video (
+	.clk(clk_video), .scandouble(forced_scandoubler),
+	.hoffset(status[7:4]), .voffset(status[11:8]),
+	.gamma_bus(gamma_bus), .video_clk(CLK_VIDEO), .sl(VGA_SL),
 	.focus(focus), .pressed(pressed),
 	.digits(status[2] ? {144{1'b1}} : digits),
 	.ce_pix(CE_PIXEL), .hs(VGA_HS), .vs(VGA_VS), .de(VGA_DE),

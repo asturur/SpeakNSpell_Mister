@@ -27,5 +27,5 @@ with tempfile.TemporaryDirectory() as tmp:
             parser.error("--digits requires 36 hex digits")
         command.append("+digits=" + "".join(args.digits[i:i+4] for i in range(32,-1,-4)))
     subprocess.run(command, cwd=ROOT, check=True)
-    frame = Image.frombytes("RGB", (320,240), raw.read_bytes())
-    frame.resize((320*args.scale,240*args.scale), Image.Resampling.NEAREST).save(args.output)
+    frame = Image.frombytes("RGB", (320,224), raw.read_bytes())
+    frame.resize((320*args.scale,224*args.scale), Image.Resampling.NEAREST).save(args.output)

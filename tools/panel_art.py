@@ -1,4 +1,4 @@
-"""Generate the MiSTer panel's indexed tiles, captions and VFD stencil."""
+"""Generate the MiSTer panel's indexed tiles and VFD stencil."""
 import argparse
 import math
 from pathlib import Path
@@ -66,11 +66,11 @@ def sprite(x, y, rows, colors):
 
 def header():
     # Moulded red housing and two slotted speaker grilles.
-    box(0, 0, 320, 240, "891b30", 9)
-    box(1, 0, 318, 237, "b02031", 8)
-    box(3, 1, 314, 233, "ff7660", 7)
-    box(4, 3, 312, 230, "ed3834", 6)
-    box(6, 5, 308, 225, "e72b30", 5)
+    box(0, 0, 320, HEIGHT, "891b30", 9)
+    box(1, 0, 318, HEIGHT-3, "b02031", 8)
+    box(3, 1, 314, HEIGHT-7, "ff7660", 7)
+    box(4, 3, 312, HEIGHT-10, "ed3834", 6)
+    box(6, 5, 308, HEIGHT-15, "e72b30", 5)
     for x in (20, 236):
         for j in range(4):
             box(x, 8+j*4, 64, 3, "ff6855", 1)
@@ -184,28 +184,9 @@ def keyboard():
         icon(x+12,y+10,name)
 
 
-def controls():
-    box(7,213,306,22,"ff6855",6)
-    box(7,212,306,22,"891b30",6)
-    box(8,213,304,20,INK,5)
-    # D-pad and selected key name on the left.
-    box(16,221,13,5,CREAM,1)
-    box(20,217,5,13,CREAM,1)
-    box(21,222,3,3,"4c3942")
-    box(91,217,1,13,"4c3942")
-    for x,button,name,color in [(105,"A","PREMI","79da44"),(155,"B","CANC.","ff8170"),
-                                 (204,"X","CONTROLLO","56caff"),(279,"Y","VIA","ffda27")]:
-        box(x-6,217,13,13,color,6)
-        text(x,223,button,INK)
-        text(x+10+len(name)*3-1,223,name.rstrip("."),CREAM)
-        if name.endswith("."):
-            box(x+35,225,2,2,CREAM)
-
-
 def build():
     header()
     keyboard()
-    controls()
     palette = sorted({c for line in canvas for c in line})
     tiles, layout = {}, []
     for y in range(0,HEIGHT,4):
@@ -218,16 +199,10 @@ def build():
     pixels = [index for tile in tiles for index in tile]
     pixels.extend([0] * (16384 - len(pixels)))
     palette.extend(["000000"] * (64 - len(palette)))
-    captions = []
-    for name in NAMES:
-        columns = lettering(name)
-        for row in range(8):
-            captions.append(sum(((col >> row) & 1) << i for i,col in enumerate(columns)))
     return {
         "map": (3,layout),
         "tiles": (2,pixels),
         "palette": (6,[int(c,16) for c in palette]),
-        "captions": (14,captions),
         "segments": (2,list(segment_stencil())),
     }
 

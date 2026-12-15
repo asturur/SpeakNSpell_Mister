@@ -2,15 +2,15 @@
 
 The first target is **Il Grillo Parlante**, the Italian Texas Instruments / Clementoni Speak & Spell. The [Datamath hardware survey](https://www.datamath.org/Speech/GrilloParlante.htm) identifies the Type 3 board, nine-character fluorescent display, CD2702 controller, CD2801 speech processor and CD62190 Italian voice memory.
 
-**FPGA status** — The board RTL boots the Italian firmware, displays SCRIVI A, speaks and accepts gamepad and keyboard input in simulation. The [first hosted Quartus 17.0.2 build](https://github.com/asturur/SpeakNSpell_Mister/actions/runs/49614516890) passed fitting and timing for the DE10-Nano. Testing on a physical MiSTer is still outstanding. The separate Mac launcher uses MAME.
+**FPGA status** — The board RTL boots the Italian firmware, displays SCRIVI A, speaks and accepts gamepad and keyboard input in simulation. The [first hosted Quartus 17.0.2 build](https://github.com/asturur/SpeakNSpell_Mister/actions/runs/49614516890) passed fitting and timing for the DE10-Nano. The first build booted the Italian firmware and accepted keyboard input on a DE10-Nano. The separate Mac launcher uses MAME.
 
 See the [documentation index](doc/README.md) for hardware references, manuals, patents and implementation notes.
 
 ## MiSTer front panel
 
-![Simulated 320×240 MiSTer panel with SCRIVI A and Via selected](sim/grillo-fpga.png)
+![Simulated 320×224 MiSTer panel with SCRIVI A and Via selected](sim/grillo-fpga.png)
 
-The 4:3 panel fills the screen with the nine live VFD digits and the Italian keyboard. The D-pad moves the selection, wraps at each edge and repeats when held. The selected key shows inverted colors. Held keys dim. The footer names the selected key. Press **A** to hold that key for as long as the button is down. Physical keyboard and pad presses both show on screen.
+The 4:3 panel fills the screen with the nine live VFD digits and the Italian keyboard. The D-pad moves the selection, wraps at each edge and repeats when held. The selected key shows inverted colors. Held keys dim. Press **A** to hold that key for as long as the button is down. Physical keyboard and pad presses both show on screen.
 
 | Pad | Function |
 | --- | --- |
@@ -20,6 +20,10 @@ The 4:3 panel fills the screen with the nine live VFD digits and the Italian key
 | Y | Via, start |
 
 **Via** is selected on reset. Wait for the spoken **SCRIVI A** prompt, then press **A** or **Y** to start dictation. Use the D-pad and **A** to type, then **X** to submit. **Stop** turns the unit off and selects **Scrivi**. Release **A** and press it again to wake the unit.
+
+### Position the picture on a CRT
+
+Use **CRT H offset** and **CRT V offset** in the MiSTer OSD. Both start at zero and accept −8 through +7. Each horizontal step shifts sync by two pixels. Each vertical step shifts it by one native scanline. These controls adjust analog timing while preserving the 320 × 224 image and the 4:3 aspect ratio. A scaler that centers the active video can hide the change on HDMI.
 
 ## Play the Italian firmware on the Mac
 
@@ -64,7 +68,7 @@ The panel plays back the nine display grids captured from the simulated board fo
 
 ## How the panel reaches the screen
 
-The [artwork generator](tools/panel_art.py) draws a 320 × 240 canvas once, splits it into 4 × 4 pixel tiles and removes duplicates. Quartus embeds the [resulting tables](rtl/panel/) in the RBF. The panel works without an SD card artwork file or a firmware image.
+The [artwork generator](tools/panel_art.py) draws a 320 × 224 canvas once, splits it into 4 × 4 pixel tiles and removes duplicates. Quartus embeds the [resulting tables](rtl/panel/) in the RBF. The panel works without an SD card artwork file or a firmware image.
 
 For each visible pixel at `(x, y)`, [vfd_video](rtl/vfd_video.sv) performs three pipelined lookups.
 
@@ -72,7 +76,7 @@ For each visible pixel at `(x, y)`, [vfd_video](rtl/vfd_video.sv) performs three
 2. Read the color index from `tiles[tile_id * 16 + (y & 3) * 4 + (x & 3)]`.
 3. Read the 24-bit RGB color from `palette[color_index]`.
 
-The VFD, key selection, press feedback and footer caption are live overlays. Each VFD cell reuses the same 30 × 40 stencil. A stencil pixel selects one bit of that digit's 16-bit mask and a glow intensity. Changing a letter only changes the mask. The renderer samples all nine masks and the keyboard state at the start of each frame.
+The VFD, key selection and press feedback are live overlays. Each VFD cell reuses the same 30 × 40 stencil. A stencil pixel selects one bit of that digit's 16-bit mask and a glow intensity. Changing a letter only changes the mask. The renderer samples all nine masks and the keyboard state at the start of each frame.
 
 [SpeakNSpell.sv](SpeakNSpell.sv) sends RGB, sync, active video and pixel enable to the template's [sys_top](sys/sys_top.v), which handles HDMI scaling and analog output. The default HDMI aspect ratio is 4:3.
 
@@ -90,9 +94,11 @@ Regenerate with `python3 tools/panel_art.py` and run `./sim/test.sh`. The [video
 
 ## Implementation
 
-- [Board wiring](rtl/grillo.sv) connects the [TMS0270](rtl/tms0270.sv), [keyboard](rtl/grillo_keyboard.sv), power latch and [display](rtl/vfd_video.sv). The firmware strobes nine grids. A 20 ms window accumulates the lit segments between filament pulses. Video is 320 × 240 at 60.01 Hz with optional line doubling.
+- [Board wiring](rtl/grillo.sv) connects the [TMS0270](rtl/tms0270.sv), [keyboard](rtl/grillo_keyboard.sv), power latch and [display](rtl/vfd_video.sv). The firmware strobes nine grids. A 20 ms window accumulates the lit segments between filament pulses. Video is 320 × 224 at 60.01 Hz with optional line doubling.
 - [CD2801](rtl/rodimus/cd2801.sv) reads the [serial voice memory](rtl/grillo_vsm.sv) and outputs signed 8 kHz mono samples to both MiSTer audio channels. The [chip notes](doc/CHIPS.md) describe the decoder, licenses, packed image and remaining limitations.
-- The Quartus project uses [MiSTer-devel/Template_MiSTer at d6324f2](https://github.com/MiSTer-devel/Template_MiSTer/tree/d6324f239f43d3b357ddcd82326e10533e32af6e), including the original `sys/` and 20 MHz PLL.
+- The Quartus project uses [MiSTer-devel/Template_MiSTer at d6324f2](https://github.com/MiSTer-devel/Template_MiSTer/tree/d6324f239f43d3b357ddcd82326e10533e32af6e), with a 20 MHz board clock and a 40 MHz video clock from the same PLL.
+
+[Video output](rtl/grillo_video.sv) uses `arcade_video` and [jtframe_resync](rtl/jtframe_resync.v) from the local `jtpublicfork` checkout at `37013d049` (JTFRAME paths `target/mister/hdl/sys/arcade_video.v` and `hdl/video/jtframe_resync.v`). The template retains its own `screen_rotate`. The resync module defaults to 320-pixel timing, with a defined initial field. The mixer receives 24-bit RGB, separate blanking, gamma controls and the MiSTer forced scandoubler setting.
 
 The wiring, clock rates and ROM checksums follow the [MAME snspellit driver](https://github.com/mamedev/mame/blob/master/src/mame/ti/snspell.cpp) and [snmath display layout](https://github.com/mamedev/mame/blob/master/src/mame/layout/snmath.lay).
 
@@ -107,7 +113,9 @@ python3 sim/render.py /tmp/grillo-b.png --focus 11 --pressed
 
 The [artwork generator](tools/panel_art.py) uses only the Python standard library. Run `python3 tools/panel_art.py` after editing it to refresh the [panel data](rtl/panel/). The generated artwork is included in the project.
 
-Run `./sim/test.sh` with Python 3, Icarus Verilog and vvp. The tests cover the board, all 40 pad keys, keyboard, power, panel data, video timing, line doubling, speech commands, multiplier arithmetic, lattice history and serial ROM readback with synthetic data. They do not require Quartus, the MiSTer framework or original ROMs.
+Run `./sim/test.sh` with Python 3, Icarus Verilog and vvp. The tests cover the board, all 40 pad keys, keyboard, power, panel data, video timing, speech commands, multiplier arithmetic, lattice history and serial ROM readback with synthetic data. They do not require Quartus, the MiSTer framework or original ROMs.
+
+Run `./sim/test_mixer.sh` with Verilator 5 and a C++20 compiler to compare the native and line-doubled MiSTer video against the panel pixels at neutral and extreme CRT offsets.
 
 Run the firmware regression with Verilator 5, a C++20 compiler and your local archives. The second command also compares the default filter with MAME 0.288 and records both filters for listening.
 
