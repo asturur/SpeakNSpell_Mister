@@ -1,0 +1,48 @@
+"""Fixed 4:3 panel geometry. Artwork changes belong in panel_art.py."""
+import math
+
+WIDTH, HEIGHT = 320, 240
+NAMES = ["STOP", "VIA", "RITORNO", "REPLICA", "AIUTO", "INDOVINA", "CODICE",
+         "ALFABETO", "RIPETI", "SCRIVI", *"ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+         "APOSTROFO", "MODULI", "CANCELLA", "CONTROLLO"]
+
+# Origins include the entire cell. The key cap is inset by two pixels.
+VFD_X, VFD_Y, DIGIT_W, DIGIT_H = 25, 33, 30, 40
+KEY_X, KEY_Y, KEY_W, KEY_H = 15, 99, 29, 26
+CAP_INSET = 2
+
+
+def key_origin(index):
+    row, col = divmod(index, 10)
+    return KEY_X + col * KEY_W + CAP_INSET, KEY_Y + row * KEY_H + CAP_INSET
+
+
+def rtl_header():
+    lines = ["// Generated from tools/panel_layout.py by tools/panel_art.py"]
+    for name in ("VFD_X", "VFD_Y", "DIGIT_W", "DIGIT_H", "KEY_X", "KEY_Y", "KEY_W", "KEY_H", "CAP_INSET"):
+        value = globals()[name]
+        bits = 9 if name.endswith(("_X", "_Y")) else 6 if name == "DIGIT_H" else 5
+        lines.append(f"localparam [{bits-1}:0] {name} = {bits}'d{value};")
+    return "\n".join(lines) + "\n"
+
+
+def segment_stencil():
+    # Each pixel stores its nearest segment (low nibble) and glow level.
+    lines = [(8,4,23,4),(25,6,25,17),(25,22,25,33),(8,35,23,35),
+             (6,22,6,33),(6,6,6,17),(8,19.5,14,19.5),(17,19.5,23,19.5),
+             (15.5,6,15.5,17),(15.5,22,15.5,33),(14,21,8,33),(8,6,14,18),
+             (17,18,23,6),(17,21,23,33),(1,34,1,34),(1,37,0,38)]
+    def distance(x,y,line):
+        a,b,c,d = line
+        u,v = c-a,d-b
+        t = min(1,max(0,((x-a)*u+(y-b)*v)/max(1,u*u+v*v)))
+        return math.hypot(x-a-t*u,y-b-t*v)
+    for y in range(DIGIT_H):
+        for x in range(DIGIT_W):
+            r, bit = min((distance(x,y,line),i) for i,line in enumerate(lines))
+            if 8 <= bit <= 9 or bit == 15:
+                r += 0.42
+            elif 10 <= bit <= 13:
+                r += 0.15
+            level = sum(r <= threshold for threshold in (0.55,1.05,1.38,1.9,2.4,3.2))
+            yield level*16+bit

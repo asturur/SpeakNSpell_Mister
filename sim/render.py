@@ -1,0 +1,31 @@
+"""Render one actual RGB frame from the MiSTer video RTL using Icarus."""
+import argparse
+from pathlib import Path
+import subprocess
+import tempfile
+
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[1]
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("output", type=Path)
+parser.add_argument("--focus", type=int, choices=range(40), default=1, metavar="KEY")
+parser.add_argument("--pressed", action="store_true", help="hold the selected key")
+parser.add_argument("--digits", help="nine 16-bit VFD masks, leftmost digit first")
+parser.add_argument("--scale", type=int, default=1)
+args = parser.parse_args()
+with tempfile.TemporaryDirectory() as tmp:
+    sim = Path(tmp) / "video"
+    raw = Path(tmp) / "frame.rgb"
+    subprocess.run(["iverilog", "-g2012", "-s", "video_tb", "-o", sim,
+                    "rtl/vfd_video.sv", "sim/video_tb.sv"], cwd=ROOT, check=True)
+    command = ["vvp", sim, f"+rgb={raw}", f"+focus={args.focus}"]
+    if args.pressed:
+        command.append(f"+pressed={1 << args.focus:x}")
+    if args.digits:
+        if len(args.digits) != 36 or not all(c in '0123456789abcdefABCDEF' for c in args.digits):
+            parser.error("--digits requires 36 hex digits")
+        command.append("+digits=" + "".join(args.digits[i:i+4] for i in range(32,-1,-4)))
+    subprocess.run(command, cwd=ROOT, check=True)
+    frame = Image.frombytes("RGB", (320,240), raw.read_bytes())
+    frame.resize((320*args.scale,240*args.scale), Image.Resampling.NEAREST).save(args.output)

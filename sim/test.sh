@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+tmp=$(mktemp -d)
+trap 'rm -f "$tmp/run"; rmdir "$tmp"' EXIT
+rtl=$(awk '/VERILOG_FILE/ && $4 ~ /^rtl\// {print $4}' files.qip)
+python3 tools/panel_art.py --check
+for tb in pad_tb grillo_tb vsm_tb video_tb speech_probe lattice_tb; do
+	iverilog -g2012 -Wall -s "$tb" -o "$tmp/run" $rtl "sim/$tb.sv"
+	vvp "$tmp/run"
+done

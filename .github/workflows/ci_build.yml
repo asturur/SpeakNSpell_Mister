@@ -1,0 +1,93 @@
+name: CI Build
+run-name: SpeakNSpell build (seed ${{ inputs.seed }})
+on:
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: Quartus fitter seed (1..2147483647)
+        required: true
+        default: '1'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Verify the panel assets and set the fitter seed
+        env:
+          FITTER_SEED: ${{ inputs.seed }}
+        run: |
+          python3 tools/panel_art.py --check
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+          seed = os.environ["FITTER_SEED"]
+          if not re.fullmatch(r"[1-9][0-9]{0,9}", seed) or int(seed) > 2147483647:
+              raise SystemExit("Invalid Quartus seed")
+          qsf = Path("SpeakNSpell.qsf")
+          settings, count = re.subn(rb"(?m)^set_global_assignment -name SEED [0-9]+",
+                                    b"set_global_assignment -name SEED " + seed.encode(), qsf.read_bytes())
+          if count != 1:
+              raise SystemExit("Expected one seed assignment")
+          qsf.write_bytes(settings)
+          PY
+
+      - name: Build with Quartus 17.0.2
+        shell: bash
+        run: |
+          set -o pipefail
+          docker run --rm --network none \
+            -v "$GITHUB_WORKSPACE:/project" -w /project \
+            theypsilon/quartus-lite-c5:17.0.2.docker0 \
+            /opt/intelFPGA_lite/quartus/bin/quartus_sh --flow compile SpeakNSpell \
+            2>&1 | tee quartus_build.log
+          test -s output_files/SpeakNSpell.rbf
+          sha256sum output_files/SpeakNSpell.rbf
+
+      - name: Show fit and timing
+        if: always()
+        run: |
+          for f in output_files/SpeakNSpell.{map,fit,sta}.summary; do
+            if test -s "$f"; then
+              cat "$f"
+              echo '~~~' >> "$GITHUB_STEP_SUMMARY"
+              cat "$f" >> "$GITHUB_STEP_SUMMARY"
+              echo '~~~' >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+
+      - name: Upload core
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SpeakNSpell-seed-${{ inputs.seed }}
+          path: output_files/SpeakNSpell.rbf
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Save build reports even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Quartus-reports
+          path: |
+            quartus_build.log
+            output_files/*.summary
+            output_files/*.rpt
+          retention-days: 7
+
+      - name: Check timing
+        run: |
+          test -s output_files/SpeakNSpell.sta.summary
+          if grep -Ei 'Slack[[:space:]]*:[[:space:]]*-[0-9]' output_files/SpeakNSpell.sta.summary; then
+            echo "::error::Negative slack, see the timing report"
+            exit 1
+          fi
