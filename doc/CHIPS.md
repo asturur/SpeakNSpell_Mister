@@ -112,7 +112,9 @@ Yosys 0.71 mapped the board and video modules separately with `synth_intel_alm -
 | `grillo` | 2,140 | 23 | 20 | 1 × 18 × 18 |
 | `vfd_video` | 290 | 23 | 0 | 1 × 9 × 9 |
 
-The panel uses an 80 × 60 tile map, a 4 × 4 indexed tile set, a palette, 40 key captions and one 30 × 40 segment stencil shared by all nine grids. The renderer generates the 320 × 240 image as it scans, without a framebuffer. These estimates exclude the MiSTer framework. The full design still needs Quartus fitting and timing analysis.
+The panel uses an 80 × 60 tile map, a 4 × 4 indexed tile set, a palette, 40 key captions and one 30 × 40 segment stencil shared by all nine grids. The renderer generates the 320 × 240 image as it scans, without a framebuffer. These estimates exclude the MiSTer framework.
+
+The [hosted Quartus 17.0.2 build](https://github.com/asturur/SpeakNSpell_Mister/actions/runs/49614516890) of `a5c8485` with seed 1 fit the full system, including the framework, into 9,588 of 41,910 ALMs and 720,397 of 5,662,720 block memory bits. Worst setup slack was +0.306 ns and worst hold slack was +0.172 ns. Quartus inferred block RAM for the 16 KiB speech memory after moving the invalid-address fallback to the output of the synchronous read port.
 
 ```sh
 rtl=$(awk '/VERILOG_FILE rtl/ {print $4}' files.qip | tr '\n' ' ')

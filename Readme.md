@@ -2,7 +2,7 @@
 
 The first target is **Il Grillo Parlante**, the Italian Texas Instruments / Clementoni Speak & Spell. The [Datamath hardware survey](https://www.datamath.org/Speech/GrilloParlante.htm) identifies the Type 3 board, nine-character fluorescent display, CD2702 controller, CD2801 speech processor and CD62190 Italian voice memory.
 
-**FPGA status** — The board RTL boots the Italian firmware, displays SCRIVI A, speaks and accepts gamepad and keyboard input in simulation. The board and panel both pass standalone Cyclone V synthesis in Yosys. A Quartus build, timing closure and an on-device test are still outstanding. The separate Mac launcher uses MAME.
+**FPGA status** — The board RTL boots the Italian firmware, displays SCRIVI A, speaks and accepts gamepad and keyboard input in simulation. The [first hosted Quartus 17.0.2 build](https://github.com/asturur/SpeakNSpell_Mister/actions/runs/49614516890) passed fitting and timing for the DE10-Nano. Testing on a physical MiSTer is still outstanding. The separate Mac launcher uses MAME.
 
 See the [documentation index](doc/README.md) for hardware references, manuals, patents and implementation notes.
 
