@@ -72,6 +72,14 @@ The panel plays back the nine display grids captured from the simulated board fo
 
 [Front panel preview](sim/panel.png)
 
+## Install from a setup ZIP
+
+Extract the entire setup ZIP on a computer with Python 3. Drop your unchanged MAME ZIPs into `ROMs/`. Run `Prepare.command` on macOS, `Prepare.bat` on Windows or `python3 tools/prepare_sd.py` from the extracted directory. The helper adds a launcher for each complete set it finds. Merge the contents of `SD/` into the card root, keeping the existing folders. Open **Other** on MiSTer and select the machine by name.
+
+The ZIPs remain on the computer. MiSTer loads a single binary containing the speech data, controller program and three expanded PLA tables. The launcher loads its BIN in slot 1 and any external panel in slot 3. The Italian panel is built in. See [START-HERE.txt](doc/START-HERE.txt) for set names, controls and manual loading.
+
+To create a firmware-free setup ZIP from a verified build, run `python3 tools/package.py output_files/SpeakNSpell.rbf`. The output is `output_files/SpeakNSpell-setup.zip`. Only distribute the original setup package. The prepared SD folder contains your own firmware.
+
 ## Build and load on MiSTer
 
 Keep your local MAME sets in `~/.mame/roms-local/` or specify `--rompath DIRECTORY`. The packer reads ZIP files, 7z archives (via `bsdtar`) and extracted directories. For split sets keep the parent alongside its clones. The 1984 Math set uses shared files from `snmath`. The generated images stay in the ignored `roms/` directory.

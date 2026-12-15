@@ -1,0 +1,48 @@
+SpeakNSpell for MiSTer
+
+1. Extract the entire setup ZIP on a computer with Python 3 installed.
+2. Put your MAME ROM archives in ROMs. Keep the original filenames.
+   ZIP files work with Python alone. For 7z files, install bsdtar or
+   extract each archive into a folder named after its set, e.g. ROMs/snmath/.
+3. On macOS open Prepare.command. On Windows run Prepare.bat.
+   On Linux or macOS you can run this from the extracted directory instead.
+
+       python3 tools/prepare_sd.py
+
+4. Merge the two folders inside SD into the root of your MiSTer SD card.
+   Preserve any existing files for other cores. You can also copy the
+   contents of SD to /media/fat/ over the network.
+5. On MiSTer open Other and select the machine by name. Its MGL loads the
+   core, the firmware and the matching artwork. Wait for the voice to finish
+   and press A on Go or use the Y shortcut. X submits and B erases.
+
+Which sets do I need?
+
+   snspell       Speak & Spell US 1980
+   snspellua     Speak & Spell US 1978
+   snspelluk     Speak & Spell UK 1978
+   snspelljp     Speak & Spell Japan 1980
+   snspellfr     La Dictee Magique
+   snspellit     Il Grillo Parlante
+   snread        Speak & Read US 1980
+   snmath        Speak & Math US 1980
+   snmatha       Speak & Math US 1984
+
+Use the sets for the machines you want. Merged parent archives can include
+several versions. With split sets include snspell.zip for the spelling
+versions and snmath.zip for snmatha. Use ROM sets, not MAME artwork ZIPs.
+If a model is missing, check its archive, parent and the setup messages.
+
+What goes on the card?
+
+   _Other/SpeakNSpell.rbf             FPGA core
+   _Other/*.mgl                       Machine launchers
+   games/SpeakNSpell/*.bin            Packed firmware and speech
+   games/SpeakNSpell/*.pnl            Keyboard artwork
+
+Il Grillo Parlante uses built-in artwork. The other models use panel files.
+To switch manually, open the core, choose Load firmware or VSM in the OSD,
+then Load panel. Loading new firmware resets the panel to the Italian one.
+
+The original ZIPs stay on your computer. Keep the generated BINs private.
+Source and license information at https://github.com/asturur/SpeakNSpell_Mister
