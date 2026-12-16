@@ -38,6 +38,7 @@ function automatic [7:0] pitch_tab(input [4:0] i);
 endfunction
 
 function automatic signed [9:0] k_tab(input logic tmc0281, input [3:0] k, input [4:0] i);
+    // TI GB 2,076,205 Table VI. K2[21] follows US 4,331,836 Table VI.
     if (tmc0281) case (k)
     0: case (i)
         0: k_tab = -501;  1: k_tab = -497;  2: k_tab = -493;  3: k_tab = -488;
@@ -47,7 +48,7 @@ function automatic signed [9:0] k_tab(input logic tmc0281, input [3:0] k, input 
         16: k_tab = -86;  17: k_tab = -21;  18: k_tab = 45;  19: k_tab = 110;
         20: k_tab = 171;  21: k_tab = 227;  22: k_tab = 277;  23: k_tab = 320;
         24: k_tab = 357;  25: k_tab = 388;  26: k_tab = 413;  27: k_tab = 434;
-        28: k_tab = 451;  29: k_tab = 464;  30: k_tab = 474;  default: k_tab = 498;
+        28: k_tab = 451;  29: k_tab = 464;  30: k_tab = 474;  default: k_tab = 482;
        endcase
     1: case (i)
         0: k_tab = -349;  1: k_tab = -328;  2: k_tab = -305;  3: k_tab = -280;
@@ -87,7 +88,7 @@ function automatic signed [9:0] k_tab(input logic tmc0281, input [3:0] k, input 
         0: k_tab = -291;  1: k_tab = -256;  2: k_tab = -216;  3: k_tab = -174;
         4: k_tab = -128;  5: k_tab = -80;  6: k_tab = -31;  7: k_tab = 19;
         8: k_tab = 69;  9: k_tab = 117;  10: k_tab = 163;  11: k_tab = 206;
-        12: k_tab = 246;  13: k_tab = 283;  14: k_tab = 316;  default: k_tab = 345;
+        12: k_tab = 246;  13: k_tab = 280;  14: k_tab = 316;  default: k_tab = 345;
        endcase
     7: case (i[2:0])
         0: k_tab = -218;  1: k_tab = -133;  2: k_tab = -38;  3: k_tab = 59;
