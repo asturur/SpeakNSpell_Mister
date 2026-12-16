@@ -1,8 +1,6 @@
 # Install SpeakNSpell on MiSTer
 
-The repository’s `resources.zip` already contains the core, launchers, panels and nine packed firmware images. To use it, merge `_Other/` and `games/` into the SD card root. Open **Other** and select a machine. The archive predates the Machine selector. When upgrading to the new core, replace the RBF and [all launchers](../releases/) together. Copy [Grillo.pnl](../releases/Grillo.pnl) alongside `Grillo.bin`.
-
-To prepare your own files, use a [setup ZIP](#install-from-a-setup-zip) or [pack a set from source](#pack-a-mame-set).
+[Download resources.zip](../resources.zip) for the [verified core from `2fff8c6`](https://github.com/asturur/SpeakNSpell_Mister/actions/runs/49763744859), nine Machine launchers, seven panels and the setup tools. Supply your own MAME sets. The bundled core predates the TMS0270 rewrite.
 
 ## Install from a setup ZIP
 
