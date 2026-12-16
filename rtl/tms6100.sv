@@ -1,12 +1,17 @@
 // Author: Andrea Bogazzi
 
-// TMS6100, one-bit serial mode. One sequencer serves the ROMs on the
-// shared bus. The upper four address bits select a 16 KiB mask ROM.
-module tms6100 (
+// The high address nibble selects one of sixteen 16 KiB mask ROMs.
+// The four-bit bus and chip-select wiring are mask options.
+module tms6100 #(
+	parameter bit FOUR_BIT = 0,
+	parameter bit EXTERNAL_CS = 0,
+	parameter bit XOR_CS = 0
+) (
 	input             clk, reset, rise, fall,
-	input             m0, m1,
+	input             m0, m1, cs_n,
 	input       [3:0] add,
-	output reg        serial,
+	output reg  [3:0] data_out,
+	output      [3:0] data_oe,
 
 	input      [15:0] banks,
 	output            rom_read,
@@ -30,16 +35,29 @@ wire branch = strobe && mode == RB && (dummy || (last_cmd == TB && count == 0));
 wire first_bit = transfer && !dummy && count == 0;
 reg [17:0] address;
 reg [7:0] sense, shift;
+reg [3:0] shift_bank, output_bank;
+reg driving, data_valid;
+wire last_transfer = FOUR_BIT ? count == 8 : count == 1;
 
 // Tables XII-XIII. A ROM access takes eight steps of two clocks each.
 // A branch adds three accesses before the normal read at the target.
-typedef enum logic [1:0] {LOW = 2'b11, HIGH = 2'b01, REDIRECT = 2'b00, FETCH = 2'b10} access_t;
+typedef enum logic [1:0] {HIGH = 2'b11, LOW = 2'b01, REDIRECT = 2'b00, FETCH = 2'b10} access_t;
 access_t access;
 reg busy;
 reg [3:0] phase;
 reg [13:0] pointer;
 reg [7:0] pair_shift;
-wire selected = banks[rom_addr[17:14]];
+
+// The external select gates the pins. Even an unselected chip counts
+// transfers, so it can start driving at a bank boundary.
+wire selected = banks[XOR_CS ? {1'b0, rom_addr[16:14]} : rom_addr[17:14]];
+wire enabled = XOR_CS ? cs_n == output_bank[3] : !EXTERNAL_CS || !cs_n;
+wire populated = banks[XOR_CS ? {1'b0, output_bank[2:0]} : output_bank];
+assign data_oe = data_valid && populated && enabled ? (FOUR_BIT ? 4'hf : 4'h8) : 4'h0;
+
+// TMS5100 manual p. 3. Shift the first byte's low six bits into
+// A13..A8, then the second byte into A7..A0.
+wire [13:0] target = {pointer[5:0], pointer[13:6]};
 assign rom_read = rise && busy && phase == 0 && access != REDIRECT && selected;
 
 always @(posedge clk) begin
@@ -49,11 +67,17 @@ always @(posedge clk) begin
 		count <= 0;
 		address <= 0;
 		shift <= 8'hff;
-		serial <= 1;
+		data_out <= 0;
+		data_valid <= 0;
+		driving <= 0;
+		shift_bank <= 0;
+		output_bank <= 0;
 	end else if (fall) begin
 		last_mode <= mode;
 		if (strobe) last_cmd <= mode;
 		if (load_addr) begin
+			driving <= 0;
+			data_valid <= 0;
 			if (last_cmd != LA) begin
 				address[3:0] <= add;
 				count <= 0;
@@ -69,15 +93,20 @@ always @(posedge clk) begin
 			end
 		end else if (branch || (transfer && dummy)) begin
 			count <= 0;
+			driving <= 0;
 		end else if (transfer) begin
-			shift <= first_bit ? sense : {1'b0, shift[7:1]};
-			count <= next_count;
-			if (count == 1) address <= address + 1'b1;
+			driving <= 1;
+			shift_bank <= address[17:14];
+			shift <= first_bit ? sense : shift >> (FOUR_BIT ? 4 : 1);
+			count <= last_transfer ? 0 : next_count;
+			if (last_transfer) address <= address + 1'b1;
 		end else if (busy && access == REDIRECT && phase == 15) begin
-			address <= {rom_addr[17:14], pointer};
+			address <= {rom_addr[17:14], target};
 		end
 	end else if (rise) begin
-		serial <= shift[0];
+		data_out <= FOUR_BIT ? shift[3:0] : {shift[0], 3'b0};
+		output_bank <= shift_bank;
+		data_valid <= driving;
 	end
 end
 
@@ -98,7 +127,7 @@ always @(posedge clk) begin
 		end else if (branch || (transfer && dummy) || first_bit) begin
 			busy <= 1;
 			phase <= 0;
-			if (branch) access <= LOW;
+			if (branch) access <= HIGH;
 			else access <= FETCH;
 			rom_addr <= first_bit ? address + 1'b1 : address;
 		end else if (busy) begin
@@ -106,23 +135,23 @@ always @(posedge clk) begin
 			if (phase == 12 && access != REDIRECT)
 				sense <= selected ? rom_data : 8'hff;
 
-			// Shift four low pairs, then three high pairs into A0-A13.
-			if (access == HIGH || access == REDIRECT) begin
+			// The low byte contributes four pairs and the high byte three.
+			if (access == LOW || access == REDIRECT) begin
 				if (phase == 0) pair_shift <= sense;
-				if (phase == 2 || phase == 4 || phase == 6 || (phase == 8 && access == HIGH)) begin
+				if (phase == 2 || phase == 4 || phase == 6 || (phase == 8 && access == REDIRECT)) begin
 					pointer <= {pair_shift[1:0], pointer[13:2]};
 					pair_shift <= {2'b0, pair_shift[7:2]};
 				end
 			end
 			if (phase == 15) begin
 				case (access)
-					LOW: begin
+					HIGH: begin
 						rom_addr <= rom_addr + 1'b1;
-						access <= HIGH;
+						access <= LOW;
 					end
-					HIGH: access <= REDIRECT;
+					LOW: access <= REDIRECT;
 					REDIRECT: begin
-						rom_addr[13:0] <= pointer;
+						rom_addr[13:0] <= target;
 						access <= FETCH;
 					end
 					FETCH: busy <= 0;

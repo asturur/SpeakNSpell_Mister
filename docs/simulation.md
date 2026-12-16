@@ -33,7 +33,7 @@ The script compensates for MAME’s half gain and compares RMS levels in 200-sam
 
 ### Serial memory
 
-The [synthetic ROM test](../sim/vsm_tb.sv) in `./sim/test.sh` exercises the 16-clock direct fetch, 64-clock branch, chip selection and cartridge mapping.
+The [synthetic ROM test](../sim/vsm_tb.sv) in `./sim/test.sh` exercises the 16-clock direct fetch, 64-clock branch, serial and parallel transfers, chip selection and cartridge mapping. The [speech probe](../sim/speech_probe.sv) checks CTL direction, TEST TALK, RESET and resuming a partial frame.
 
 For the optional [TMS6100 comparison](../doc/CHIPS.md#serial-memory-comparison), run `python3 sim/compare_vsm.py`. It expects a local MAME source checkout at `../mame`, a C++17 compiler and `~/.mame/roms-local/snspellit.zip`. Override the locations with `--mame PATH` and `--rom ZIP`. It reads CD62190 from the archive and keeps extracted data and binaries in a temporary directory.
 

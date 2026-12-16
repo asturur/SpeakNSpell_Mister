@@ -85,7 +85,7 @@ wire ce_sample, rom_rise, rom_fall;
 wire signed [15:0] pcm;
 tms51xx speech (
 	.clk(clk), .reset(!run), .ce(ce_640k), .tmc0281(tmc0281),
-	.ctl(ctl), .pdc(pdc), .ctl_out(ctl_in),
+	.ctl(ctl), .pdc(pdc), .cs(1'b1), .ctl_out(ctl_in), .ctl_oe(),
 	.rom_rise(rom_rise), .rom_fall(rom_fall),
 	.m0(m0), .m1(m1), .rom_add(rom_add), .data_bit(serial),
 	.sample_ce(ce_sample), .sample(pcm), .talk_status()

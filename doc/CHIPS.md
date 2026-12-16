@@ -4,19 +4,19 @@
 
 ## TMS6100 serial voice memory
 
-The [serial chip](../rtl/tms6100.sv) implements the one-bit interface in the [TI manual](manuals/TMS6100.pdf#page=2). The [board wrapper](../rtl/grillo_vsm.sv) handles firmware and cartridge downloads and supplies the synchronous ROM array. One sequencer handles all populated chips. Each chip has a 14-bit offset and a four-bit select code. The board assigns code 0 to the first ROM, 1 to an optional second ROM and 2 to the module at `8000–BFFF`. An unpopulated chip returns ones.
+The [serial chip](../rtl/tms6100.sv) implements the one-bit and four-bit interfaces in the [TI manual](manuals/TMS6100.pdf#page=2). The [board wrapper](../rtl/grillo_vsm.sv) handles firmware and cartridge downloads and supplies the synchronous ROM array. One sequencer handles all populated chips. Each chip has a 14-bit offset and a four-bit select code. The board assigns code 0 to the first ROM, 1 to an optional second ROM and 2 to the module at `8000–BFFF`. An unpopulated chip returns ones. The handhelds use serial output and internal bank selection. The TMS6100 also supports a low-active external select and the optional XOR connection in the [mask truth table](manuals/TMS6100.pdf#page=3).
 
 The speech processor drives M1, M0 and ADD on the rising ROM clock edge. The TMS6100 samples on the falling edge and recognizes a new command when at least one mode line has risen. At 160 kHz, the [minimum delays](manuals/TMS6100.pdf#page=5) are 100 µs for a direct read and 400 µs for an indirect read. The access sequence follows [US 4,189,779, Tables XI–XIII](patents/US4189779A.pdf#page=128).
 
 - **Load address** sends five nibbles, least significant first. The last nibble supplies two bits. A shared eight-state counter tracks loads and bit transfers.
-- **Transfer bit** after an address load starts a 16-clock fetch. The next transfer copies the byte into the shift register and starts fetching its successor. Bits leave ADD8 least significant first, one per two clocks at full speed. The visible address advances after the eighth bit, including carry into the chip select.
-- **Read and branch** takes 64 clocks. The sequencer reads two consecutive bytes, shifts seven bit pairs into a 14-bit offset and fetches the target byte. It keeps the chip select from the second pointer byte.
+- **Transfer bit** after an address load starts a 16-clock fetch. The next transfer copies the byte into the shift register and starts fetching its successor. Bits leave ADD8 least significant first, one per two clocks at full speed. In parallel mode, the low nibble appears first and reads are eight clocks apart. The visible address advances after eight bits or two nibbles, including carry into the chip select.
+- **Read and branch** takes 64 clocks. The sequencer reads two consecutive bytes, shifts seven bit pairs into a 14-bit offset and fetches the target byte. The [TMS5100 manual, PDF page 6](manuals/TMS5100-data-manual.pdf#page=6) specifies six high bits from the first byte and eight low bits from the next. TI describes this operation for a single ROM. A pointer crossing a bank boundary keeps the second byte’s chip select in this implementation.
 
 ### Serial memory comparison
 
-[compare_vsm.py](../sim/compare_vsm.py) sends the same operations to the local [MAME TMS6100 command handler](https://github.com/mamedev/mame/blob/master/src/devices/machine/tms6100.cpp) and the [RTL testbench](../sim/vsm_compare_tb.sv). The 16 cases cover all 131,072 bits of the Italian CD62190, empty banks, partial address loads, unused address bits and branches after loads, complete bytes and partial bytes.
+[compare_vsm.py](../sim/compare_vsm.py) sends the same operations to the local [MAME TMS6100 command handler](https://github.com/mamedev/mame/blob/master/src/devices/machine/tms6100.cpp) and the [RTL testbench](../sim/vsm_compare_tb.sv). Nine cases compare all 131,072 bits of the Italian CD62190, empty banks, partial address loads, unused address bits and an ignored mid-byte branch with MAME. MAME interprets pointers low byte first. Seven separate branch cases calculate the target directly from the ROM using TI’s high-byte-first order.
 
-The [board test](../sim/vsm_tb.sv) separately checks held strobes, clock edges, bank carry, a branch across the cartridge boundary, reset and module ejection. The tests use the documented clock intervals. Timing and partial loads still need verification on a physical device.
+The [board test](../sim/vsm_tb.sv) checks power-up, held strobes, clock edges, parallel reads, both external select modes, bank carry, a branch across the cartridge boundary, reset and module ejection. The tests use the documented clock intervals. Timing and partial loads still need verification on a physical device.
 
 ## TMC0281 and CD2801 speech
 
@@ -28,7 +28,7 @@ The [tables](../rtl/tms51xx/tms51xx_pkg.sv) derive from [Rodimus’s TMS5110](ht
 
 The board supplies 640 kHz enables. Four enables form a 6.25 µs T period. Twenty periods produce one 8 kHz sample. The timing names follow [US 4,403,965, Fig. 5](https://patents.google.com/patent/US4403965A/en). That patent also describes a 10 kHz example. The handheld model uses the 8 kHz rate from the [TMS5100 manual](manuals/TMS5100-data-manual.pdf#page=4).
 
-- [Control](../rtl/tms51xx/tms51xx_ctrl.sv) captures CTL on falling PDC, switches the bus for status and output, and handles address nibbles, dummy reads and branches.
+- [Control](../rtl/tms51xx/tms51xx_ctrl.sv) captures CTL on rising PDC when CS is high. After five oscillator periods, TEST TALK drives CTL1 and OUTPUT drives the full bus. During speech, RESET mutes the output and holds the frame and filter state until SPEAK resumes at the interrupted slot. A new ROM access while paused discards the interrupted phrase.
 - [Frame timing](../rtl/tms51xx/tms51xx_frame.sv) advances the parameter counter at T16. In interpolation period 0, the A cycle shifts each new field in two slots per bit. A six-bit field starts at T1, five at T3, four at T5 and three at T7. Each finishes at T12. Repeat, silence, unvoiced and stop codes suppress the unused fields.
 - [Interpolation](../rtl/tms51xx/tms51xx_interp.sv) reads a target at T17 before its replacement arrives. A computes one change and B writes it. The ten K registers circulate twice per sample. PC0–11 cover energy, pitch and K1–K10. PC12 adds the last sample of the 25-sample period. Slow mode uses three A cycles and one B, plus two cycles for PC12.
 - [Excitation](../rtl/tms51xx/tms51xx_exc.sv) clocks a 13-bit noise register once per T period. The chirp address advances at T12 and stays silent beyond the waveform until the pitch counter restarts.
@@ -39,13 +39,15 @@ The board supplies 640 kHz enables. Four enables form a 6.25 µs T period. Twent
 
 The [TI TMS5100 manual, PDF pages 4–5](manuals/TMS5100-data-manual.pdf#page=4) provides a family-level check. At normal speed one 25 ms frame contains 200 samples at 8 kHz, split into eight 25-sample interpolation periods. A full voiced frame takes 49 bits, an unvoiced frame 28, a repeat 10 and silence or stop 4. The example “HELP” bitstream is useful for testing the parser separately from the Italian firmware. The manual describes an eight-bit speaker DAC.
 
-[US 4,403,965, Tables III and V](patents/US4403965A.pdf#page=72) give independent checks on the lookup functions in [tms51xx_pkg.sv](../rtl/tms51xx/tms51xx_pkg.sv). Comparing the printed hexadecimal values with the RTL gave these results.
+[US 4,403,965, Tables III and V](patents/US4403965A.pdf#page=72) give independent checks on the CD2801 lookup functions in [tms51xx_pkg.sv](../rtl/tms51xx/tms51xx_pkg.sv). Comparing the printed hexadecimal values with the RTL gave these results.
 
 | Values compared | Matches | Notes |
 | --- | ---: | --- |
 | Energy and pitch | 48/48 | 16 energy and 32 pitch entries |
 | Reflection coefficients | 167/168 | K9 at index 3 is printed as 0x3ED (−19). The core uses 0x3E0 (−32), the correction documented in [MAME’s CD2801 notes](https://sources.debian.org/src/mame/0.289%2Bdfsg1-1/src/devices/sound/tms5110r.hxx). |
 | Chirp | 41/41 | Compared addresses 0 through 40 against the function column. The stored ROM column is complemented. |
+
+The manual specifies field widths and timing. It does not list every coefficient. Evaluating the five RTL lookup functions for each chip against MAME’s `T0280B_0281A_coeff` and `T0280F_2801A_coeff` gave 275 matches per chip (16 energy, 32 pitch, 168 reflection, 51 chirp and eight shift values). The shifts agree with [TI Table I](patents/US4403965A.pdf#page=71). The 41 printed TMC0281 chirp entries match [TI Table VIII](patents/US4189779A.pdf#page=74). That earlier patent also has coefficient discrepancies. For example, Table VI prints K1(0) as 0x208 where the RTL and MAME use 0x20B.
 
 [US 4,189,779, PDF page 64](patents/US4189779A.pdf#page=64) describes the pitch and energy latches that inhibit interpolation and gate 237 that requests zeroing K5–K10 during unvoiced frames. The [speech probe](../sim/speech_probe.sv) checks that K5–K10 clear after voiced → silence → unvoiced frames. [MAME’s notes](https://sources.debian.org/src/mame/0.289%2Bdfsg1-1/src/devices/sound/tms5110r.hxx) distinguish early and late CD2801 behavior. The [available images](README.md#speech-silicon) do not establish which behavior the Italian board has.
 
@@ -113,7 +115,7 @@ The family page gives 350 kHz as typical. Keep the 320 kHz CPU enable for compar
 
 ### Cyclone V synthesis
 
-Yosys 0.71 mapped the current `grillo` module to 1,296 flip-flops, 56 M10K blocks, 20 MLABs and no DSP multipliers. The voice memory uses 48 of the M10Ks. These figures exclude video and the MiSTer framework. Quartus fitting and timing remain unverified for this revision.
+Yosys 0.71 mapped the current `grillo` module to 1,318 flip-flops, 56 M10K blocks, 20 MLABs and no DSP multipliers. The voice memory uses 48 of the M10Ks. These figures exclude video and the MiSTer framework. Quartus fitting and timing remain unverified for this revision.
 
 #### Historical estimates for the Italian core
 

@@ -13,9 +13,13 @@ always @(posedge clk) begin
 	if (read_byte) q <= rom[address[13:0]];
 end
 
+wire [3:0] data_out, data_oe;
+assign serial = data_oe[3] ? data_out[3] : 1'b1;
+
 tms6100 mem (
 	.clk(clk), .reset(reset), .rise(rise), .fall(!rise),
-	.m0(mode[0]), .m1(mode[1]), .add(op[5:2]), .serial(serial),
+	.m0(mode[0]), .m1(mode[1]), .add(op[5:2]), .cs_n(1'b0),
+	.data_out(data_out), .data_oe(data_oe),
 	.banks(16'h0001), .rom_read(read_byte), .rom_addr(address), .rom_data(q)
 );
 

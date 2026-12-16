@@ -14,6 +14,28 @@ grillo_vsm dut (
 	.rise(rise), .fall(fall), .m0(m0), .m1(m1), .rom_add(nibble), .serial(serial)
 );
 
+// Two mask configurations sharing the same control and address pins.
+reg cs_n = 0;
+wire [3:0] parallel, parallel_oe, xor_oe;
+wire [17:0] parallel_addr;
+wire parallel_read;
+reg [7:0] q;
+always @(posedge clk) if (parallel_read) q <= parallel_addr[7:0];
+
+tms6100 #(.FOUR_BIT(1), .EXTERNAL_CS(1)) parallel_rom (
+	.clk(clk), .reset(reset || download), .rise(rise), .fall(fall),
+	.m0(m0), .m1(m1), .add(nibble), .cs_n(cs_n),
+	.data_out(parallel), .data_oe(parallel_oe), .banks(16'h0001),
+	.rom_read(parallel_read), .rom_addr(parallel_addr), .rom_data(q)
+);
+
+tms6100 #(.XOR_CS(1)) xor_rom (
+	.clk(clk), .reset(reset || download), .rise(rise), .fall(fall),
+	.m0(m0), .m1(m1), .add(nibble), .cs_n(cs_n),
+	.data_out(), .data_oe(xor_oe), .banks(16'h0001),
+	.rom_read(), .rom_addr(), .rom_data(8'h55)
+);
+
 task load(input integer size, input bit cartridge);
 	integer i;
 	begin
@@ -66,15 +88,24 @@ task seek(input [19:0] start, input bit indirect);
 		if (indirect) begin
 			slot(RB);
 			repeat (16) slot(IDLE);
-			if (last_fetch != slots - 15) $fatal(1,"branch low byte timing");
+			if (last_fetch != slots - 15) $fatal(1,"branch first byte timing");
 			repeat (32) slot(IDLE);
-			if (last_fetch != slots - 31) $fatal(1,"branch high byte timing");
+			if (last_fetch != slots - 31) $fatal(1,"branch second byte timing");
 			repeat (15) slot(IDLE);
 			if (last_fetch != slots - 14) $fatal(1,"branch target timing");
 		end else begin
 			slot(TB);
 			repeat (15) slot(IDLE);
 		end
+	end
+endtask
+
+task check_nibble(input [3:0] expected);
+	begin
+		slot(TB);
+		repeat (7) slot(IDLE);
+		if (parallel_oe !== 15 || parallel !== expected)
+			$fatal(1,"nibble read got %h expected %h",parallel,expected);
 	end
 endtask
 
@@ -102,6 +133,31 @@ initial begin
 	#10 reset = 0;
 	two_banks = 1;
 	load(39296, 0);
+	// Power-up dummy address, dummy transfer and 16-clock wait.
+	nibble = 0;
+	slot(LA);
+	slot(IDLE);
+	slot(TB);
+	repeat (15) slot(IDLE);
+	seek('h00af, 0);
+	if (parallel_oe !== 0 || xor_oe !== 0) $fatal(1,"driving on dummy");
+	check_nibble(4'hf);
+	if (xor_oe !== 8) $fatal(1,"XOR bank 0");
+	cs_n = 1;
+	slot(IDLE);
+	if (parallel_oe !== 0 || xor_oe !== 0) $fatal(1,"external deselect");
+	cs_n = 0;
+	check_nibble(4'ha);
+	check_nibble(4'h0);
+	check_nibble(4'hb);
+	seek('h20000, 0);
+	slot(TB);
+	slot(IDLE);
+	if (xor_oe !== 0) $fatal(1,"XOR bank 8 inactive");
+	cs_n = 1;
+	slot(IDLE);
+	if (xor_oe !== 8) $fatal(1,"XOR bank 8 active");
+	cs_n = 0;
 	read_byte('h0012, 'h12);
 	read_byte('h3fff, 'h7f);
 	check_byte('h80);
@@ -137,11 +193,11 @@ initial begin
 	read_byte('h4000, 'h80);
 	read_byte('h7fff, 'h7f);
 	check_byte('ha5);
-	// Pointer 7f a5 straddles the cartridge boundary. The upper
-	// pointer byte chooses the bank and contributes six offset bits.
+	// Pointer 7f a5 straddles the cartridge boundary. The second
+	// read selects bank two and the 14-bit offset is 3fa5.
 	seek('h7fff, 1);
-	check_byte('hda);
-	check_byte('h25);
+	check_byte('h00);
+	check_byte('h03);
 	read_byte('h10000, 'hff);
 	read_byte('h3ffff, 'hff);
 	check_byte('h00);

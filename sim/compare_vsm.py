@@ -1,4 +1,4 @@
-"""Compare the FPGA serial data pin with MAME's TMS6100 command handler."""
+"""Check serial reads against MAME and branch pointers against the TI manual."""
 
 import argparse
 import re
@@ -21,8 +21,6 @@ def transactions():
     # A transfer synchronizes the address counter before the first load.
     yield "sequential 16 KiB", [DUMMY] + address(0) + [DUMMY] + [READ] * 131072
     yield "unpopulated bank", address(0x3FFF) + [DUMMY] + [READ] * 24
-    for start in (0x0000, 0x0123, 0x1234, 0x3FFE):
-        yield f"branch after load {start:04x}", address(start) + [BRANCH] + [READ] * 8
     for start in (0x000F, 0x00FF, 0x0FFF):
         yield (
             f"partial reload {start:04x}",
@@ -35,11 +33,25 @@ def transactions():
         )
     yield "unused ADD bits", address(0xC0123) + [DUMMY] + [READ] * 8
     yield "mid-byte branch", address(0x123) + [DUMMY, READ, BRANCH] + [READ] * 15
-    for start in (0x0000, 0x0123, 0x1234):
-        yield (
-            f"branch after byte {start:04x}",
-            address(start) + [DUMMY] + [READ] * 8 + [BRANCH] + [READ] * 8,
-        )
+
+
+def branch_cases(rom):
+    # TMS5100 data manual p. 3 specifies MSBs first. MAME reads LSB first.
+    for after_byte in (False, True):
+        for start in (0x0000, 0x0123, 0x1234, 0x3FFE):
+            if after_byte and start == 0x3FFE:
+                continue
+            ops = address(start)
+            expected = ""
+            pointer = start
+            if after_byte:
+                ops += [DUMMY] + [READ] * 8
+                expected = f"{rom[start]:08b}"[::-1]
+                pointer += 1
+            target = int.from_bytes(rom[pointer : pointer + 2], "big") & 0x3FFF
+            expected += f"{rom[target]:08b}"[::-1]
+            name = "byte" if after_byte else "load"
+            yield f"TI branch after {name} {start:04x}", ops + [BRANCH] + [READ] * 8, expected
 
 
 def compare(tmp, source, rom):
@@ -75,13 +87,17 @@ def compare(tmp, source, rom):
     cases = list(transactions())
     stream = "".join(f"{op:02x}\n" for _, ops in cases for op in ops)
 
-    def run(command):
+    def run(command, stream):
         return subprocess.run(
             command, cwd=tmp, input=stream, text=True, stdout=subprocess.PIPE, check=True
         ).stdout
 
-    reference = run(["./reference"])
-    actual = run(["vvp", "-N", "rtl"]).splitlines()[0]
+    reference = run(["./reference"], stream)
+    for name, ops, expected in branch_cases(rom):
+        stream += "".join(f"{op:02x}\n" for op in ops)
+        reference += expected
+        cases.append((name, ops))
+    actual = run(["vvp", "-N", "rtl"], stream).splitlines()[0]
     offset = failures = 0
     for name, ops in cases:
         end = offset + ops.count(READ)

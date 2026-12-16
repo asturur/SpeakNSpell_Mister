@@ -35,9 +35,13 @@ always @(posedge clk) begin
 	if (read_byte) q <= rom[read_addr[15:0]];
 end
 
+wire [3:0] data_out, data_oe;
+assign serial = data_oe[3] ? data_out[3] : 1'b1;
+
 tms6100 vsm (
 	.clk(clk), .reset(reset || download || cart_download), .rise(rise), .fall(fall),
-	.m0(m0), .m1(m1), .add(rom_add), .serial(serial),
+	.m0(m0), .m1(m1), .add(rom_add), .cs_n(1'b0),
+	.data_out(data_out), .data_oe(data_oe),
 	.banks(banks), .rom_read(read_byte), .rom_addr(read_addr), .rom_data(q)
 );
 endmodule

@@ -3,13 +3,14 @@ module speech_probe;
 reg clk = 0, reset = 1, pdc = 0, ce = 1, serial = 1, variant = 0;
 reg [3:0] ctl = 0;
 wire m0, m1, talk, rom_rise, rom_fall, sample_ce;
-wire [3:0] rom_add, ctl_out;
+reg cs = 1;
+wire [3:0] rom_add, ctl_out, ctl_oe;
 wire signed [15:0] audio;
 always #1 clk = ~clk;
 
 tms51xx dut (
 	.clk(clk), .reset(reset), .ce(ce), .tmc0281(variant),
-	.pdc(pdc), .ctl(ctl), .ctl_out(ctl_out), .talk_status(talk),
+	.pdc(pdc), .cs(cs), .ctl(ctl), .ctl_out(ctl_out), .ctl_oe(ctl_oe), .talk_status(talk),
 	.rom_rise(rom_rise), .rom_fall(rom_fall),
 	.m0(m0), .m1(m1), .rom_add(rom_add), .data_bit(serial),
 	.sample_ce(sample_ce), .sample(audio)
@@ -26,7 +27,7 @@ localparam [94:0] stream = {
 };
 integer loads = 0, branches = 0, reads = 0, bits = 0;
 integer samples = 0, clocks = 0, slots = 0, last_read = -2;
-integer frame_length, first_sample;
+integer frame_length, first_sample, frozen_bits;
 always @(posedge clk) begin
 	if (reset) begin
 		clocks = 0;
@@ -88,8 +89,9 @@ task utterance(input bit slow);
 		if (!talk) $fatal(1,"SPEAK");
 		send(4'he);
 		send(0);
-		if (ctl_out !== 1) $fatal(1,"test talk");
+		if (ctl_out !== 1 || ctl_oe !== 1) $fatal(1,"test talk");
 		send(0);
+		if (ctl_oe !== 0) $fatal(1,"CTL release");
 		high_taps = 0;
 		nonzero = 0;
 		while (talk) begin
@@ -113,6 +115,10 @@ endtask
 initial begin
 	repeat (8) @(negedge clk);
 	reset = 0;
+	cs = 0;
+	send(4'ha);
+	if (talk || ctl_oe !== 0) $fatal(1,"deselected SPEAK");
+	cs = 1;
 	send(4'h2);
 	send(4'h7);
 	if (loads != 1 || reads != 0) $fatal(1,"address transfer");
@@ -123,7 +129,7 @@ initial begin
 	send(4'h8);
 	send(4'h4);
 	send(0);
-	if (ctl_out !== 8) $fatal(1,"read buffer");
+	if (ctl_out !== 8 || ctl_oe !== 15) $fatal(1,"read buffer");
 	send(0);
 	reset = 1;
 	repeat (4) @(negedge clk);
@@ -133,7 +139,26 @@ initial begin
 	send(4'ha);
 	send(0);
 	if (talk || audio !== 0) $fatal(1,"host reset");
-	$display("PASS TMS51xx clocks, commands, normal and slow frames, repeat, silence and K5-K10");
+	reset = 1;
+	repeat (8) @(negedge clk);
+	reset = 0;
+	// Halt in the middle of the pitch field, then finish the same frame.
+	send(4'ha);
+	while (bits < 6) @(negedge clk);
+	send(0);
+	frozen_bits = bits;
+	repeat (500) @(negedge clk);
+	if (talk || bits != frozen_bits || audio !== 0) $fatal(1,"RESET failed to hold");
+	send(4'he);
+	send(0);
+	if (ctl_out !== 0 || ctl_oe !== 1) $fatal(1,"paused TEST TALK");
+	send(0);
+	send(4'ha);
+	while (bits < 49) @(negedge clk);
+	repeat (12) @(negedge clk);
+	if (!talk || dut.frame.codes[1] !== 8 || dut.frame.codes[2] !== 12 ||
+	    dut.frame.codes[11] !== 7) $fatal(1,"SPEAK lost partial frame");
+	$display("PASS TMS51xx clocks, CTL, pause/resume, normal and slow frames, repeat, silence and K5-K10");
 	$finish;
 end
 initial #1000000 $fatal(1, "speech timeout");

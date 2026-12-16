@@ -6,8 +6,8 @@
 module tms51xx (
 	input         clk, reset, ce, tmc0281,
 	input   [3:0] ctl,
-	input         pdc,
-	output  [3:0] ctl_out,
+	input         pdc, cs,
+	output  [3:0] ctl_out, ctl_oe,
 	output        rom_rise, rom_fall, m0, m1,
 	output  [3:0] rom_add,
 	input         data_bit,
@@ -36,44 +36,74 @@ wire [2:0] ip;
 wire [3:0] pc;
 wire [4:0] code;
 wire write_cycle, clear_params, zero_high, inhibit, unvoiced, pitch_zero;
-wire quiet = reset || clear || !active;
+
+// RESET during speech holds the pipeline until SPEAK. Keep the ROM
+// clock and DAC cadence running. Resume at the same slot so a bit
+// requested before RESET is consumed exactly once.
+reg paused, resuming;
+reg [4:0] stopped_at;
+wire talking;
+wire abandon = paused && tick && (m0 || m1);
+wire restart = reset || abandon || (clear && !talking);
+wire quiet = restart || !active;
+wire advance = tick && !paused;
+assign talk_status = talking && (!paused || resuming);
+
+always @(posedge clk) begin
+	if (restart) begin
+		paused <= 0;
+		resuming <= 0;
+		stopped_at <= 0;
+	end else if (tick) begin
+		if (clear) begin
+			if (!paused) stopped_at <= t;
+			paused <= 1;
+			resuming <= 0;
+		end else if (paused && (speak || resuming)) begin
+			paused <= t != stopped_at;
+			resuming <= t != stopped_at;
+		end
+	end
+end
+
 wire signed [9:0] coefficient;
 wire [7:0] pitch;
 wire signed [7:0] excitation;
 wire signed [13:0] y;
 
 tms51xx_ctrl ctrl (
-	.clk(clk), .reset(reset), .rise(rom_rise), .tick(tick), .pdc(pdc), .ctl(ctl), .ctl_out(ctl_out),
-	.talk_status(talk_status), .frame_read(frame_read), .data_bit(data_bit),
+	.clk(clk), .reset(reset), .ce(ce), .rise(rom_rise), .tick(tick),
+	.pdc(pdc), .cs(cs), .ctl(ctl), .ctl_out(ctl_out), .ctl_oe(ctl_oe),
+	.talk_status(talk_status), .frame_read(frame_read && !paused), .data_bit(data_bit),
 	.m0(m0), .m1(m1), .rom_add(rom_add), .clear(clear), .speak(speak), .slow(slow)
 );
 
 tms51xx_frame frame (
-	.clk(clk), .reset(reset || clear), .tick(tick), .t(t),
+	.clk(clk), .reset(restart), .tick(advance), .t(t),
 	.speak(speak), .slow(slow), .data_bit(data_bit), .read_bit(frame_read),
-	.talk_status(talk_status), .active(active), .ip(ip), .pc(pc),
+	.talk_status(talking), .active(active), .ip(ip), .pc(pc),
 	.write_cycle(write_cycle), .code(code), .clear_params(clear_params),
 	.zero_high(zero_high), .inhibit(inhibit), .unvoiced(unvoiced), .pitch_zero(pitch_zero)
 );
 
 tms51xx_interp interp (
-	.clk(clk), .reset(quiet), .tick(tick), .tmc0281(tmc0281), .t(t),
+	.clk(clk), .reset(quiet), .tick(advance), .tmc0281(tmc0281), .t(t),
 	.ip(ip), .pc(pc), .code(code), .write_cycle(write_cycle),
 	.clear_params(clear_params), .zero_high(zero_high), .inhibit(inhibit),
 	.coefficient(coefficient), .pitch(pitch)
 );
 
 tms51xx_exc exc (
-	.clk(clk), .reset(quiet), .tick(tick), .t(t), .tmc0281(tmc0281),
+	.clk(clk), .reset(quiet), .tick(advance), .t(t), .tmc0281(tmc0281),
 	.unvoiced(unvoiced), .pitch_zero(pitch_zero), .pitch(pitch), .excitation(excitation)
 );
 
 tms51xx_lattice lattice (
-	.clk(clk), .reset(quiet), .tick(tick), .t(t), .coefficient(coefficient),
+	.clk(clk), .reset(quiet), .tick(advance), .t(t), .coefficient(coefficient),
 	.excitation(excitation), .y(y)
 );
 
 tms51xx_dac dac (
-	.clk(clk), .reset(quiet), .strobe(sample_ce), .y(y), .sample(sample)
+	.clk(clk), .reset(quiet || clear || paused), .strobe(sample_ce), .y(y), .sample(sample)
 );
 endmodule
