@@ -28,7 +28,7 @@ The [board test](../sim/vsm_tb.sv) checks power-up, held strobes, clock edges, a
 
 [The speech processor](../rtl/tms51xx/tms51xx.sv) drives a TMS6100 serial memory and accepts commands from the TMS0270. The four English-language spelling sets use TMC0281 energy, reflection and chirp tables. Grillo, Dictée Magique, Read and both Math sets use CD2801 tables. Both variants share the pitch table and timing logic.
 
-The [tables](../rtl/tms51xx/tms51xx_pkg.sv) derive from [Rodimus’s TMS5110](https://github.com/RodimusFVC/Arcade-Galaxian_MiSTer/blob/99bc1c7af71ccf891047b1eb82f776cedcac728e/rtl/rodimus/tms5110/tms5110.sv) and [MAME](https://sources.debian.org/src/mame/0.289%2Bdfsg1-1/src/devices/sound/tms5110r.hxx) under [BSD-3-Clause](../rtl/rodimus/LICENSE).
+The [tables](../rtl/tms51xx/tms51xx_pkg.sv) derive from [Rodimus’s TMS5110](https://github.com/RodimusFVC/Arcade-Galaxian_MiSTer/blob/99bc1c7af71ccf891047b1eb82f776cedcac728e/rtl/rodimus/tms5110/tms5110.sv) and [MAME](https://sources.debian.org/src/mame/0.289%2Bdfsg1-1/src/devices/sound/tms5110r.hxx) under [BSD-3-Clause](../rtl/tms51xx/tms51xx_pkg.LICENSE).
 
 ### Clocks and frames
 

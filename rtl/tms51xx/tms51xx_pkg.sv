@@ -5,7 +5,7 @@
 
 //  CD2801 and TMC0281 tables from the Rodimus adaptation.
 //  Coefficients from MAME tms5110r.hxx (BSD-3-Clause, Frank Palazzolo,
-//  Couriersud, Jonathan Gevaryahu). See rtl/rodimus/LICENSE.
+//  Couriersud, Jonathan Gevaryahu). See rtl/tms51xx/tms51xx_pkg.LICENSE.
 
 package tms51xx_pkg;
 
