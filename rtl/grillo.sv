@@ -72,20 +72,20 @@ grillo_keyboard keyboard (
 );
 
 wire m0, m1, serial, pdc;
-wire [3:0] rom_add, ctl, ctl_in;
+wire [3:0] rom_add, ctl, ctl_out, ctl_oe;
 wire run = firmware && powered && !restart;
 
 tms0270 cpu (
 	.clk(clk), .reset(!run), .ce(ce_320k),
 	.wr(download && wr && addr < 27'h5980), .addr(addr[14:0]), .data(data),
-	.k(k), .r(r), .o(o), .ctl(ctl), .pdc(pdc), .ctl_in(ctl_in)
+	.k(k), .r(r), .o(o), .ctl(ctl), .pdc(pdc), .ctl_in(ctl_out & ctl_oe)
 );
 
 wire ce_sample, rom_rise, rom_fall;
 wire signed [15:0] pcm;
 tms51xx speech (
 	.clk(clk), .reset(!run), .ce(ce_640k), .tmc0281(tmc0281),
-	.ctl(ctl), .pdc(pdc), .cs(1'b1), .ctl_out(ctl_in), .ctl_oe(),
+	.ctl(ctl), .pdc(pdc), .cs(r[12]), .ctl_out(ctl_out), .ctl_oe(ctl_oe),
 	.rom_rise(rom_rise), .rom_fall(rom_fall),
 	.m0(m0), .m1(m1), .rom_add(rom_add), .data_bit(serial),
 	.sample_ce(ce_sample), .sample(pcm), .talk_status()

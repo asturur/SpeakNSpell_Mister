@@ -30,6 +30,8 @@ integer transfers = 0;
 integer voice = 0;
 integer frames = 0;
 always @(posedge clk) begin
+	if (dut.run && dut.r[12] && dut.r[11] && |dut.ctl_oe)
+		$fatal(1, "CTL contention at sample %0d, R=%h", samples, dut.r);
 	if (dut.rom_fall && dut.m0) transfers = transfers + 1;
 	if (dut.ce_sample) begin
 		if (pcm != 0) $fwrite(pcm, "%c%c", audio[7:0], audio[15:8]);

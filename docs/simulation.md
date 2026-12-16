@@ -11,6 +11,8 @@ Run these commands from the repository root. The [installation guide](insstallat
 
 Run `./sim/test.sh` with Python 3, Icarus Verilog and vvp. The tests cover packaging, the board, all 40 spelling and reading keys, all 28 Math keys, keyboard, power, panel data, video timing, speech commands, multiplier arithmetic, lattice history and serial ROM readback with synthetic data. They do not require Quartus, the MiSTer framework or original ROMs.
 
+The [TMS0270 test](../sim/tms0270_tb.sv) loads synthetic instructions and PLAs through the download port. It checks the [six clock slots](../doc/CHIPS.md#ti-controller-sources), all 128 program counter states, branch and return, RAM and DAM transfers, carry, all 64 character codes, keyboard sampling and speech pin direction.
+
 The [chip bus test](../sim/speech_bus_tb.sv) runs TI’s “HELP” example through the TMS5100 and TMS6100 and checks the frame boundaries, CTL turnaround, direct and indirect reads and TEST TALK. The [table test](../sim/speech_tables_tb.sv) checks both speech variants against the [TI publications and documented exceptions](../doc/CHIPS.md#evidence-for-the-speech-model).
 
 Run `./sim/test_mixer.sh` with Verilator 5 and a C++20 compiler to compare the native and line-doubled MiSTer video against the panel pixels at neutral and extreme CRT offsets.
@@ -27,7 +29,7 @@ for model in snspellua snspelluk snspell snspelljp snspellfr snread snmath snmat
 done
 ```
 
-Each run boots the selected machine, changes the pending OSD setting, presses Go, powers off with F2, wakes with the pad and resets. The active machine must stay the same throughout. It checks the first exercise on Read and Math and enters B on spelling units.
+Each run boots the selected machine, changes the pending OSD setting, presses Go, powers off with F2, wakes with the pad and resets. The active machine must stay the same throughout. The test also checks for simultaneous CPU and speech chip drive on CTL at every system clock. It checks the first exercise on Read and Math and enters B on spelling units.
 
 The [testbench](../sim/firmware_tb.sv) records the board’s 8 kHz mono output for 64,000 samples on Read and Math and 49,000 samples on the spelling units. With `--mame`, the script schedules Go, Départ or Via one video frame ahead in MAME to select the same word.
 

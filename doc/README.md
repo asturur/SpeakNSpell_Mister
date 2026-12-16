@@ -43,8 +43,10 @@ See [Speech tables and RTL checks](CHIPS.md#evidence-for-the-speech-model) for t
 
 | Local scan | Relevance | Searchable text |
 | --- | --- | --- |
+| [US 4,064,554](patents/US4064554A.pdf#page=20) | Original keyboard circuit in Fig. 22. The speech controller replaces it with Fig. 18 of US 4,189,779. | [Google Patents](https://patents.google.com/patent/US4064554A/en) |
 | [US 4,073,006](patents/US4073006A.pdf) | Calculator CPU control and branch decoding | [Google Patents](https://patents.google.com/patent/US4073006A/en) |
-| [US 4,189,779](patents/US4189779A.pdf) | Early Speak & Spell architecture, speech interpolation and memory control. The firmware listing predates the Italian version. | [Google Patents](https://patents.google.com/patent/US4189779A/en) |
+| [US 4,074,355](patents/US4074355A.pdf#page=7) | Base CPU cited by TI. Fig. 8 shows the clocks, Figs. 18–21 the program counter and page logic, Tables I–II the instruction decoder. | [Google Patents](https://patents.google.com/patent/US4074355A/en) |
+| [US 4,189,779](patents/US4189779A.pdf#page=69) | [Speech controller](CHIPS.md#ti-controller-sources) on pages 35–41 and 69–70. Table IX starts on page 75 and predates the Italian firmware. | [Google Patents](https://patents.google.com/patent/US4189779A/en) |
 | [GB 2,076,205](patents/GB2076205A.pdf#page=78) | Early parameter and chirp tables on pages 78 and 80 | [Google Patents](https://patents.google.com/patent/GB2076205A/en) |
 | [US 4,331,836](patents/US4331836A.pdf#page=73) | Speech synthesizer Table VI on pages 73–74 resolves three differences in the British printing | [Google Patents](https://patents.google.com/patent/US4331836A/en) |
 | [US 4,335,277](patents/US4335277A.pdf) | Related speech interface used as a reference by Mega99's TMS5200 implementation | [Google Patents](https://patents.google.com/patent/US4335277A/en) |

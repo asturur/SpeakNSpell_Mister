@@ -16,7 +16,7 @@ The speech processor drives M1, M0 and ADD on the rising ROM clock edge. The TMS
 
 - **Load address** sends five nibbles, least significant first. The last nibble supplies two bits. A shared eight-state counter tracks loads and bit transfers.
 - **Transfer bit** after an address load starts a 16-clock fetch. The next transfer copies the byte into the shift register and starts fetching its successor. Bits leave ADD8 least significant first, one per two clocks at full speed. In parallel mode, the low nibble appears first and reads are eight clocks apart. The visible address advances after eight bits or two nibbles, including carry into the chip select.
-- **Read and branch** takes 64 clocks. The sequencer reads two consecutive bytes, shifts seven bit pairs into a 14-bit offset and fetches the target byte. The [TMS5100 manual, PDF page 6](manuals/TMS5100-data-manual.pdf#page=6) specifies six high bits from the first byte and eight low bits from the next. TI describes this operation for a single ROM. A pointer crossing a bank boundary keeps the second byte’s chip select in this implementation.
+- **Read and branch** takes 64 clocks. The sequencer reads two consecutive bytes, shifts seven bit pairs into a 14-bit offset and fetches the target byte. The [TMS5100 manual, PDF page 6](manuals/TMS5100-data-manual.pdf#page=6) specifies six high bits from the first byte and eight low bits from the next. [US 4,189,779, column 32](patents/US4189779A.pdf#page=70) describes the opposite byte order. The core follows the TMS5100 data manual. TI describes this operation for a single ROM. A pointer crossing a bank boundary keeps the second byte’s chip select in this implementation.
 
 ### Serial memory comparison
 
@@ -87,6 +87,29 @@ verilator --binary --timing -CFLAGS -std=c++20 -MAKEFLAGS PYTHON3=python3 \
 
 The [TMC0270](https://www.datamath.org/Chips/TMC0270.htm) is modeled by MAME as a [TMS0270](https://github.com/mamedev/mame/blob/master/src/devices/cpu/tms1000/tms0270.cpp) derived from the TMS0980. It uses 2048 × 9 program words, a seven-bit page counter, 144 × 4 RAM and separate instruction, microcode and output PLAs. It also multiplexes speech control with display and keyboard pins.
 
+### TI controller sources
+
+TI describes the controller as a modified calculator processor in [US 4,189,779, columns 29–31](patents/US4189779A.pdf#page=69). Read the [base CPU patent](https://patents.google.com/patent/US4074355A/en) together with the [learning aid modifications](https://patents.google.com/patent/US4189779A/en). The examples cover an early eight-character machine. The Italian CD2702 has its own program and output decoding.
+
+[The controller](../rtl/tms0270.sv) uses one system clock. It advances one slot per 320 kHz enable, or one instruction every 18.75 µs. [Fig. 8](patents/US4074355A.pdf#page=7) shows overlapping clocks. The table maps their active windows to RTL transfers. Each fetch overlaps execution of the preceding instruction.
+
+| Slot | TI clocks | RTL transfer |
+| --- | --- | --- |
+| 0 | φ1, φ4 | Sample K, CTL or the constant from the executing instruction. Fetch the next program word. |
+| 1 | φ1 | Latch P, N and carry input. Look up the next instruction in the instruction PLA. |
+| 2 | φ5 | Write RAM or DAM using the old A and Y. Update R and the TDO latches. |
+| 3 | φ6 | Write A, Y, carry and status. |
+| 4 | φ2, φ4 | Use that status for branch and call. Advance the program counter, update X, latch fixed functions and read the microinstruction PLA. |
+| 5 | φ2, φ3 | Read the addressed RAM nibble and the parallel DAM nibble for the next ALU operation. |
+
+The feedback counter and one-level return register follow [Figs. 18–21](patents/US4074355A.pdf#page=17). [Table IX-0](patents/US4189779A.pdf#page=75) gives a branch from address `0F` to `57`. The branch latch enables a simultaneous microinstruction. The [datapath](../rtl/tms0270_alu.sv) uses the two adder buses, delayed carry and conditional store from Figs. 10–12 and 15–16 of US 4,074,355. See [Tables I–II](patents/US4074355A.pdf#page=42) for the controls.
+
+The [I/O circuit](../rtl/tms0270_io.sv) follows [Figs. 15a–18](patents/US4189779A.pdf#page=35). TDO with status set saves four low bits. TDO with status clear takes two more bits from A to address the output PLA. R12 selects the speech chip, R11 enables accumulator output and R10 supplies PDC. When reading speech, the [board](../rtl/grillo.sv) masks each CTL bit with the synthesizer’s output enable. TEST TALK drives CTL1 alone. During speech access the display retains its last decoded pattern.
+
+The [controller test](../sim/tms0270_tb.sv) exercises these transfers with synthetic data. The [firmware tests](../docs/simulation.md#firmware-and-mame) check all nine sets and fail if both chips drive CTL together.
+
+**Limits.** The slot assignments approximate the transfer windows with synchronous FPGA memories. The board clears RAM and DAM during the first 128 system clocks after reset and treats undriven CTL bits as zero. The patents do not establish those startup and electrical details for CD2702. The [die photos](README.md#chip-manuals-and-diagrams) remain a reference for mask-specific differences. Instruction and PLA interpretation retain work from the BSD-3-Clause MAME TMS0270, TMS0980 and TMS1K base models by hap and Wilbert Pol.
+
 ### Controller connections
 
 The [Datamath pinout](datamath/TMC0270.htm) identifies pins 10, 11, 13 and 14 as the shared segment and CTL2, CTL1, CTL4 and CTL8 lines respectively. Pin 12 carries PDC during speech access. Use pin 36 for speech chip select, pin 37 for power down and pin 26 for the incoming clock. Treat the two filament pins separately from the VFD grid selects.
@@ -116,11 +139,9 @@ The family page gives 350 kHz as typical. The core divides the 640 kHz speech cl
 | 5900 | Output decode | 64 little-endian 16-bit words |
 | 5980 | Second voice bank on two-ROM models | 16,384 bytes, mapped at 0x4000 on the serial bus |
 
-[The controller](../rtl/tms0270.sv) commits one instruction per six CPU enables. It uses synchronous reads for program and PLA lookup, a seven-bit feedback counter, a single return level, 128 RAM nibbles and 16 mirrored DAM nibbles. R12 switches between display and speech. R11 controls CTL direction and R10 supplies PDC. Instruction behavior follows the BSD-3-Clause MAME TMS0270, TMS0980 and TMS1K base models by hap and Wilbert Pol. The internal six phases are simplified. The [firmware tests](../docs/simulation.md#firmware-and-mame) cover all nine supported sets.
-
 ### Cyclone V synthesis
 
-Yosys 0.71 mapped the current `grillo` module to 1,318 flip-flops, 56 M10K blocks, 20 MLABs and no DSP multipliers. The voice memory uses 48 of the M10Ks. These figures exclude video and the MiSTer framework.
+Yosys 0.71 mapped the current `grillo` module to 1,334 flip-flops, 57 M10K blocks, 4 MLABs and no DSP multipliers. The voice memory uses 48 of the M10Ks. These figures exclude video and the MiSTer framework.
 
 The [hosted Quartus 17.0.2 build of `2fff8c6`](https://github.com/asturur/SpeakNSpell_Mister/actions/runs/49763744859) with seed 1 used 9,762 of 41,910 ALMs and 1,420,510 of 5,662,720 block memory bits for the full system. Worst setup slack was +0.446 ns and worst hold slack was +0.243 ns. Quartus reported width warnings for unsized constants in the frame and lookup code. The table test checks the resulting ten-bit encodings.
 
