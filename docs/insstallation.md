@@ -67,7 +67,7 @@ Math uses a 28-key matrix and has no module slot. The others use 40 keys. The BI
 3. Put `SpeakNSpell.rbf` and the matching [MGL launchers](../releases/) in `_Other/` on MiSTer. Put the BIN files and the [panel files](../releases/) in `games/SpeakNSpell/`. Both 1978 launchers use `Speak1978.pnl`. The 1980 US launcher uses `Speak1980.pnl` and Japan uses `SpeakJapan.pnl`. The French launcher uses `DicteeMagique.pnl`. Read uses `SpeakNRead.pnl` and both Math revisions use `SpeakNMath.pnl`. The Italian launcher loads `Grillo.pnl`.
 4. Choose a launcher. For manual loading open the RBF, set **Machine**, use **Load firmware**, then **Load panel** for the matching artwork. **Reset** keeps the firmware and artwork. Loading new firmware clears the panel. If only the fluorescent display appears on black, use **Load panel** to select the matching `.pnl` file.
 
-**Speech filter** switches between **MAME** (default) and **TI patent** during playback. Both filters use the selected model's speech data, frame decoder and speaker clipping. The experimental TI filter uses a five-stage multiplier and a 14-bit lattice. Its accuracy against a physical unit is unverified.
+**Machine** also selects the [speech chip](../doc/CHIPS.md#tmc0281-and-cd2801-speech). The new core uses a single timed synthesizer and has no separate filter setting.
 
 ## Controls
 

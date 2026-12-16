@@ -11,7 +11,7 @@ grillo dut (
 	.clk(clk), .reset(reset), .pad(8'd0), .ps2_key(ps2),
 	.focus(), .pressed(), .powered(powered),
 	.eight_digits(), .read_mode(), .digits(digits),
-	.machine(machine), .patent_filter(1'b0), .audio(audio),
+	.machine(machine), .audio(audio),
 	.cart_download(cart_download), .download(download),
 	.wr(wr), .addr(27'd0), .data(8'ha5)
 );

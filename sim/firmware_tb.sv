@@ -11,32 +11,30 @@ wire [143:0] digits;
 wire powered, eight_digits, read_mode;
 bit english, french, reading, math, math84;
 integer size;
-reg patent_filter = 0, selected = 0;
 wire signed [15:0] audio;
 always #1 clk = ~clk;
 grillo dut (
 	.clk(clk), .reset(reset), .pad(pad), .ps2_key(ps2),
 	.focus(focus), .pressed(), .powered(powered),
 	.eight_digits(eight_digits), .read_mode(read_mode), .digits(digits),
-	.machine(machine), .patent_filter(patent_filter), .audio(audio),
+	.machine(machine), .audio(audio),
 	.cart_download(cart_download), .download(download),
 	.wr(wr), .addr(addr), .data(data)
 );
-integer fd, pcm, patent_pcm, i;
+
+integer fd, pcm, i;
 string path;
 reg [7:0] image [0:39295];
 integer samples = 0;
 integer transfers = 0;
 integer voice = 0;
+integer frames = 0;
 always @(posedge clk) begin
-	if (dut.m0) transfers = transfers + 1;
+	if (dut.rom_fall && dut.m0) transfers = transfers + 1;
 	if (dut.ce_sample) begin
-		// Check the filter selected at the previous sample boundary.
-		if (audio !== (selected ? dut.patent_pcm : dut.pcm))
-			$fatal(1, "filter switch at sample %d", samples);
-		selected <= patent_filter;
-		if (pcm != 0) $fwrite(pcm, "%c%c", dut.pcm[7:0], dut.pcm[15:8]);
-		if (patent_pcm != 0) $fwrite(patent_pcm, "%c%c", dut.patent_pcm[7:0], dut.patent_pcm[15:8]);
+		if (pcm != 0) $fwrite(pcm, "%c%c", audio[7:0], audio[15:8]);
+		if (dut.speech.active && dut.speech.ip == 0 && dut.speech.pc == 0 &&
+		    !dut.speech.write_cycle) frames = frames + 1;
 		if (audio > 128 || audio < -128) voice = voice + 1;
 		if ($test$plusargs("trace") && samples % 800 == 0) begin
 			$display("sample %d %h R=%h pc=%h op=%h x=%h y=%h a=%h bits=%d voiced=%d", samples, digits, dut.r, {dut.cpu.pa, dut.cpu.pc}, dut.cpu.op, dut.cpu.x, dut.cpu.y, dut.cpu.a, transfers, voice);
@@ -107,15 +105,11 @@ initial begin
 	if (fd == 0 || $fread(image, fd) != size) $fatal(1, "bad image");
 	$fclose(fd);
 	if ($value$plusargs("pcm=%s", path)) pcm = $fopen(path, "wb");
-	if ($value$plusargs("patent_pcm=%s", path)) patent_pcm = $fopen(path, "wb");
 	repeat (8) @(negedge clk);
 	reset = 0;
 	load();
 	// A pending OSD choice must not affect playback, wake or OSD reset.
 	machine = math ? 3'd0 : 3'd4;
-	while (samples < 4000) @(negedge clk);
-	patent_filter = 1;
-	if (dut.use_patent) $fatal(1, "unexpected initial filter");
 	while (samples < 12000) @(negedge clk);
 	if (visible !== prompt || voice < 4000) $fatal(1, "boot prompt or startup speech %h", visible);
 	if (math) begin
@@ -126,20 +120,15 @@ initial begin
 			$fatal(1, "Module transfer interrupted Math");
 		cart_download = 0;
 	end else if (!reading) select_key(1);
-	while (samples < 16000) @(negedge clk);
-	patent_filter = 0;
-	if (!dut.use_patent) $fatal(1, "patent filter wasn't selected");
 	if (math || reading) begin
 		// The longer introductions ignore Go at the spelling units' 1.5 s mark.
 		while (samples < 32800) @(negedge clk);
 		select_key(math ? 29 : 1);
 		while (samples < 64000) @(negedge clk);
 	end else while (samples < 49000) @(negedge clk);
-	if (voice < 10000 || transfers < 1000) $fatal(1, "missing speech after Go");
+	if (voice < 10000 || transfers < 1000 || frames < 50) $fatal(1, "missing speech after Go");
 	if (pcm != 0) $fclose(pcm);
-	if (patent_pcm != 0) $fclose(patent_pcm);
 	pcm = 0;
-	patent_pcm = 0;
 	if (math || reading) begin
 		// First exercise from the matching MAME run, including the Read word BLOCK.
 		if (visible !== (reading ? 144'h0000_0000_0000_0000_3070_0039_003f_0038_038f :
@@ -166,7 +155,7 @@ initial begin
 	reset = 0;
 	repeat (reading ? 24000000 : 4000000) @(negedge clk);
 	if (visible !== prompt) $fatal(1, "OSD reset");
-	$display("PASS machine selection, boot, start, both filters, PS/2 power off, pad wake and reset");
+	$display("PASS machine selection, boot, start, %0d speech frames, PS/2 power off, pad wake and reset", frames);
 	$finish;
 end
 initial #850000000 $fatal(1, "firmware timeout");

@@ -15,20 +15,25 @@ Run `./sim/test_mixer.sh` with Verilator 5 and a C++20 compiler to compare the n
 
 ## Firmware and MAME
 
-Run the firmware regression with Verilator 5, a C++20 compiler and your local archives. The second command compares the default filter with MAME 0.288 and records both filters for listening.
+Run the firmware regression with Verilator 5, a C++20 compiler and your local archives. The second command saves the RTL output and compares it with MAME 0.288.
 
 ```sh
 python3 sim/firmware.py
-python3 sim/firmware.py --mame ../mame/mame288 --wav roms/Grillo-RTL.wav \
-  --patent-wav roms/Grillo-Patent.wav --comparison-wav roms/Grillo-Filter-AB.wav
+python3 sim/firmware.py --mame ../mame/mame288 --wav roms/Grillo-RTL.wav
 for model in snspellua snspelluk snspell snspelljp snspellfr snread snmath snmatha; do
   python3 sim/firmware.py --model "$model" --mame ../mame/mame288
 done
 ```
 
-Each run boots the selected machine, changes the pending OSD setting, presses Go, powers off with F2, wakes with the pad and resets. The active machine must stay the same throughout. It checks the first exercise on Read and Math and enters B on spelling units. The test changes filters twice during playback and records both continuously. The comparison WAV plays five seconds of MAME-compatible RTL, half a second of silence and five seconds of TI patent RTL at the same gain. The MAME regression schedules Go, Départ or Via one video frame ahead in MAME to select the same word. It compares 64,000 signed samples on Read and Math and 49,000 on each spelling unit after matching the speaker gain. MAME marks speech imperfect on all nine sets, so agreement with it leaves physical speaker fidelity unverified.
+Each run boots the selected machine, changes the pending OSD setting, presses Go, powers off with F2, wakes with the pad and resets. The active machine must stay the same throughout. It checks the first exercise on Read and Math and enters B on spelling units.
+
+The [testbench](../sim/firmware_tb.sv) records the board’s 8 kHz mono output for 64,000 samples on Read and Math and 49,000 samples on the spelling units. With `--mame`, the script schedules Go, Départ or Via one video frame ahead in MAME to select the same word.
+
+The script compensates for MAME’s half gain and compares RMS levels in 200-sample speech frames. The RMS difference between those levels must stay below 10% of the MAME recording’s overall RMS. This catches missing words and major timing or gain changes while allowing for differences in excitation and DAC behavior.
 
 ### Serial memory
+
+The [synthetic ROM test](../sim/vsm_tb.sv) in `./sim/test.sh` exercises the 16-clock direct fetch, 64-clock branch, chip selection and cartridge mapping.
 
 For the optional [TMS6100 comparison](../doc/CHIPS.md#serial-memory-comparison), run `python3 sim/compare_vsm.py`. It expects a local MAME source checkout at `../mame`, a C++17 compiler and `~/.mame/roms-local/snspellit.zip`. Override the locations with `--mame PATH` and `--rom ZIP`. It reads CD62190 from the archive and keeps extracted data and binaries in a temporary directory.
 
@@ -85,7 +90,7 @@ Regenerate with `python3 tools/panel_art.py` and run `./sim/test.sh`. Copy the u
 [Machine selection](insstallation.md#choose-the-machine) uses OSD bits `[14:12]`. The loader latches the option on the first cycle of a firmware download. The machine determines how many speech banks are visible. The CPU starts as soon as the download ends. The board test uses a one-byte transfer to exercise this path, and the VSM test reads modified speech data through the serial pins.
 
 - [Board wiring](../rtl/grillo.sv) connects the [TMS0270](../rtl/tms0270.sv), [keyboard](../rtl/grillo_keyboard.sv), power latch and [display](../rtl/vfd_video.sv). The eight-character displays leave grid R8 disconnected. Math uses columns 0, 2–5, 8 and 9 of the keyboard grid and scans On through R6. A 20 ms window accumulates the lit segments between filament pulses. Video is 320 × 224 at 60.01 Hz with optional line doubling.
-- [CD2801 / TMC0281](../rtl/rodimus/cd2801.sv) reads the [serial voice memory](../rtl/grillo_vsm.sv) and outputs signed 8 kHz mono samples to both MiSTer audio channels. The [chip notes](../doc/CHIPS.md) describe the decoder, licenses, packed image and remaining limitations.
+- [CD2801 / TMC0281](../rtl/tms51xx/tms51xx.sv) reads the [serial voice memory](../rtl/tms6100.sv) and outputs signed 8 kHz mono samples to both MiSTer audio channels. The [chip notes](../doc/CHIPS.md) describe the decoder, licenses, packed image and remaining limitations.
 - The Quartus project uses [MiSTer-devel/Template_MiSTer at d6324f2](https://github.com/MiSTer-devel/Template_MiSTer/tree/d6324f239f43d3b357ddcd82326e10533e32af6e), with a 20 MHz board clock and a 40 MHz video clock from the same PLL.
 
 [Video output](../rtl/grillo_video.sv) uses `arcade_video` and [jtframe_resync](../rtl/jtframe_resync.v) from the local `jtpublicfork` checkout at `37013d049` (JTFRAME paths `target/mister/hdl/sys/arcade_video.v` and `hdl/video/jtframe_resync.v`). The template retains its own `screen_rotate`. The resync module defaults to 320-pixel timing, with a defined initial field. The mixer receives 24-bit RGB, separate blanking, gamma controls and the MiSTer forced scandoubler setting.

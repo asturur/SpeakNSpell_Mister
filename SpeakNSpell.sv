@@ -61,7 +61,6 @@ localparam CONF_STR = {
 	"O[7:4],CRT H offset,0,+1,+2,+3,+4,+5,+6,+7,-8,-7,-6,-5,-4,-3,-2,-1;",
 	"O[11:8],CRT V offset,0,+1,+2,+3,+4,+5,+6,+7,-8,-7,-6,-5,-4,-3,-2,-1;",
 	"O[2],Display,Normal,All segments;",
-	"O[3],Speech filter,MAME,TI patent;",
 	"-;",
 	"R[0],Reset and close OSD;",
 	"J1,Press,Erase,Enter,Go;",
@@ -116,7 +115,7 @@ wire [143:0] digits;
 wire eight_digits, read_mode;
 grillo grillo (
 	.clk(clk_sys), .reset(reset), .ps2_key(ps2_key),
-	.machine(status[14:12]), .patent_filter(status[3]),
+	.machine(status[14:12]),
 	.pad(joystick[7:0]), .focus(focus), .pressed(pressed),
 	.cart_download(ioctl_download && ioctl_index[7:0] == 2),
 	.download(ioctl_download && ioctl_index[7:0] == 1),

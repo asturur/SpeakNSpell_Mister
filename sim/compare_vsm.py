@@ -28,6 +28,13 @@ def transactions():
             f"partial reload {start:04x}",
             address(start) + [DUMMY, READ, LOAD, DUMMY] + [READ] * 8,
         )
+    for nibbles in (2, 3):
+        yield (
+            f"reload {nibbles} nibbles",
+            address(0x3FFF) + [DUMMY, READ] + address(0x0123)[:nibbles] + [DUMMY] + [READ] * 8,
+        )
+    yield "unused ADD bits", address(0xC0123) + [DUMMY] + [READ] * 8
+    yield "mid-byte branch", address(0x123) + [DUMMY, READ, BRANCH] + [READ] * 15
     for start in (0x0000, 0x0123, 0x1234):
         yield (
             f"branch after byte {start:04x}",
@@ -58,7 +65,7 @@ def compare(tmp, source, rom):
             "vsm_compare_tb",
             "-o",
             "rtl",
-            ROOT / "rtl/mega99/tms6100_vsm.v",
+            ROOT / "rtl/tms6100.sv",
             ROOT / "sim/vsm_compare_tb.sv",
         ],
         cwd=tmp,

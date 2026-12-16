@@ -5,7 +5,6 @@ module grillo (
 	input          reset,
 	input   [10:0] ps2_key,
 	input    [2:0] machine,
-	input          patent_filter,
 	input    [7:0] pad,
 	output   [5:0] focus,
 	output  [39:0] pressed,
@@ -82,31 +81,21 @@ tms0270 cpu (
 	.k(k), .r(r), .o(o), .ctl(ctl), .pdc(pdc), .ctl_in(ctl_in)
 );
 
-// The speech chip produces one sample every 80 speech clocks.
-reg [6:0] divider;
-wire ce_sample = ce_640k && divider == 79;
-always @(posedge clk)
-	if (!run || ce_sample) divider <= 0;
-	else if (ce_640k) divider <= divider + 1'b1;
-
-wire signed [15:0] pcm, patent_pcm;
-cd2801 speech (
-	.tmc0281(tmc0281),
-	.clk(clk), .reset(!run), .ce_sample(ce_sample),
+wire ce_sample, rom_rise, rom_fall;
+wire signed [15:0] pcm;
+tms51xx speech (
+	.clk(clk), .reset(!run), .ce(ce_640k), .tmc0281(tmc0281),
 	.ctl(ctl), .pdc(pdc), .ctl_out(ctl_in),
+	.rom_rise(rom_rise), .rom_fall(rom_fall),
 	.m0(m0), .m1(m1), .rom_add(rom_add), .data_bit(serial),
-	.sample(pcm), .patent_sample(patent_pcm), .busy(), .talk_status()
+	.sample_ce(ce_sample), .sample(pcm), .talk_status()
 );
-// Switch only at a sample boundary. Both filters stay warm.
-reg use_patent;
-always @(posedge clk)
-	if (!run || ce_sample) use_patent <= patent_filter;
-assign audio = !run ? 16'sd0 : use_patent ? patent_pcm : pcm;
+assign audio = run ? pcm : 16'sd0;
 
 grillo_vsm voice_memory (
 	.clk(clk), .reset(!run), .two_banks(two_banks),
 	.download(download), .cart_download(load_cart), .wr(wr), .addr(addr), .data(data),
-	.m0(m0), .m1(m1), .rom_add(rom_add), .serial(serial)
+	.rise(rom_rise), .fall(rom_fall), .m0(m0), .m1(m1), .rom_add(rom_add), .serial(serial)
 );
 
 // R13 falling edge disconnects power. The On key bypasses the matrix scan.

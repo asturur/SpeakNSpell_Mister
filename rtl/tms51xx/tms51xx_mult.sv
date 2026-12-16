@@ -1,7 +1,7 @@
 // TI US 4,403,965, Figs. 9d and 10a-c. Five radix-4 Booth rows.
 // Each enabled clock accepts one signed Q9 coefficient and a 14-bit
 // lattice value. Its product is available to the adder eight ticks later.
-module cd2801_multiplier (
+module tms51xx_mult (
 	input                clk,
 	input                enable,
 	input  signed  [9:0] coefficient,

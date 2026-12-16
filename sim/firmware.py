@@ -67,13 +67,25 @@ end)
         expected = reference.readframes(len(audio) // 2)
     if len(expected) != len(audio):
         raise SystemExit("Short MAME recording")
-    # MAME's speaker route applies half gain before WAV export.
-    for i, ((rtl,), (ref,)) in enumerate(
-        zip(struct.iter_unpack("<h", audio), struct.iter_unpack("<h", expected))
-    ):
-        if int(rtl / 2) != ref:
-            raise SystemExit(f"PCM mismatch at sample {i}, FPGA {rtl}, MAME {ref}")
-    print(f"PASS {len(audio) // 2} PCM samples against MAME at half gain")
+
+    # MAME exports at half gain. Compare levels over 25 ms speech frames
+    # because the excitation and DAC differ between the two implementations.
+    def rms(values):
+        return math.sqrt(sum(x * x for x in values) / len(values))
+
+    def envelope(values):
+        return [rms(values[i : i + 200]) for i in range(0, samples, 200)]
+
+    samples = len(audio) // 2
+    rtl = struct.unpack(f"<{samples}h", audio)
+    ref = [2 * x for x in struct.unpack(f"<{samples}h", expected)]
+    level = rms(ref)
+    if not level:
+        raise SystemExit("Silent MAME recording")
+    error = rms([a - b for a, b in zip(envelope(rtl), envelope(ref))]) / level
+    if error > 0.10:
+        raise SystemExit(f"Speech envelope differs from MAME by {error:.2%} (limit 10%)")
+    print(f"PASS {samples} samples, frame RMS error against MAME {error:.2%}")
 
 
 def main():
@@ -94,12 +106,8 @@ def main():
         ),
     )
     parser.add_argument("--rompath", type=Path, default=Path.home() / ".mame/roms-local")
-    parser.add_argument("--mame", type=Path, help="compare against a MAME 0.288 executable")
-    parser.add_argument("--wav", type=Path, help="save the MAME-compatible RTL speech")
-    parser.add_argument("--patent-wav", type=Path, help="save the TI patent filter output")
-    parser.add_argument(
-        "--comparison-wav", type=Path, help="save MAME then TI patent, five seconds each"
-    )
+    parser.add_argument("--mame", type=Path, help="compare RTL audio with MAME 0.288")
+    parser.add_argument("--wav", type=Path, help="save the TMS51xx output")
     parser.add_argument("--trace", action="store_true")
     args = parser.parse_args()
     sources = [
@@ -145,12 +153,10 @@ def main():
             check=True,
         )
         recording = work / "audio.pcm"
-        patent = work / "patent.pcm"
         command = [
             work / "obj/Vfirmware_tb",
             f"+image={image}",
             f"+pcm={recording}",
-            f"+patent_pcm={patent}",
         ]
         if args.model in ("snread", "snmath", "snmatha"):
             command.append("+" + args.model)
@@ -162,32 +168,14 @@ def main():
             command.append("+trace")
         subprocess.run(command, cwd=work, check=True)
         audio = recording.read_bytes()
-        filtered = patent.read_bytes()
         samples = 64000 if args.model.startswith(("snmath", "snread")) else 49000
-        if len(audio) != samples * 2 or len(filtered) != len(audio):
+        if len(audio) != samples * 2:
             raise SystemExit("Unexpected RTL recording length")
-        if audio == filtered:
-            raise SystemExit("Expected distinct MAME and patent filter outputs")
-        a, b = (struct.unpack(f"<{samples}h", pcm) for pcm in (audio, filtered))
-
-        def rms(values):
-            return math.sqrt(sum(x * x for x in values) / len(values))
-
-        if not rms(a) or not 0.9 < rms(b) / rms(a) < 1.1:
-            raise SystemExit("Unexpected patent filter output level")
-        print(f"Mean sample (MAME / TI patent) {sum(a) / len(a):.2f} / {sum(b) / len(b):.2f}")
-        print(f"RMS difference {rms([x - y for x, y in zip(a, b)]):.2f}")
-        comparison = audio[:80000] + bytes(8000) + filtered[:80000]
-        for path, data in (
-            (args.wav, audio),
-            (args.patent_wav, filtered),
-            (args.comparison_wav, comparison),
-        ):
-            if path:
-                path.parent.mkdir(parents=True, exist_ok=True)
-                with wave.open(str(path), "wb") as out:
-                    out.setparams((1, 2, 8000, 0, "NONE", ""))
-                    out.writeframes(data)
+        if args.wav:
+            args.wav.parent.mkdir(parents=True, exist_ok=True)
+            with wave.open(str(args.wav), "wb") as out:
+                out.setparams((1, 2, 8000, 0, "NONE", ""))
+                out.writeframes(audio)
         if args.mame:
             compare(work, args.mame, args.rompath, audio, args.model)
 

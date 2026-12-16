@@ -20,7 +20,5 @@ This MiSTer core recreates nine TI handhelds with a TMS0270 controller, TMC0281 
 
 ## Thanks to
 
-- [Rodimus](https://github.com/RodimusFVC/Arcade-Galaxian_MiSTer/blob/99bc1c7af71ccf891047b1eb82f776cedcac728e/rtl/rodimus/tms5110/tms5110.sv) for the TMS5110 Verilog we adapted for the [CD2801 and TMC0281 speech decoder](rtl/rodimus/cd2801.sv).
-- [Marcus Comstedt](https://github.com/zeldin/Mega99/blob/82ce2157f62688eb0cd58332b52eba0eeed77538/gateware/tms5200/tms6100_vsm.v) for Mega99’s TMS6100 voice memory.
 - [MiSTer-devel](https://github.com/MiSTer-devel/Template_MiSTer), Sorgelig and José Tejada for the core template, [arcade video](sys/arcade_video.v) and [JTFRAME sync adjustment](rtl/jtframe_resync.v).
 - [MAME contributors](https://github.com/mamedev/mame/blob/master/src/mame/ti/snspell.cpp) for the hardware models, speech tables and test reference.
