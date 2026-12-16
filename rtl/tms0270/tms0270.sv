@@ -106,19 +106,44 @@ always @(posedge clk) if (fetch) begin
 	else ck <= 0;
 end
 
-tms0270_alu alu (
-	.clk(clk), .reset(reset), .dispatch(dispatch), .read_ram(read_ram),
-	.operands(operands), .store(store), .writeback(writeback),
-	.ip(ip), .m(m[19:0]), .constant4(constant4), .ck(ck),
-	.a(a), .x(x), .y(y), .status(status)
+tms0270_alu alu(
+    .clk       ( clk       ),
+    .reset     ( reset     ),
+    .dispatch  ( dispatch  ),
+    .read_ram  ( read_ram  ),
+    .operands  ( operands  ),
+    .store     ( store     ),
+    .writeback ( writeback ),
+    .ip        ( ip        ),
+    .m         ( m[19:0]   ),
+    .constant4 ( constant4 ),
+    .ck        ( ck        ),
+    .a         ( a         ),
+    .x         ( x         ),
+    .y         ( y         ),
+    .status    ( status    )
 );
 
-tms0270_io io (
-	.clk(clk), .reset(reset), .dispatch(dispatch), .store(store),
-	.wr(wr && addr[14:7] == 8'hb2 && addr[0]),
-	.index(addr[6:1]), .data({data, lo}),
-	.setr(ip[14]), .rstr(m[20]), .tdo(ip[17]), .status(status),
-	.a(a), .y(y), .k(k), .pins(pins), .r(r), .o(o),
-	.ctl(ctl), .pdc(pdc), .ctl_in(ctl_in)
+tms0270_io io(
+    .clk      ( clk                                  ),
+    .reset    ( reset                                ),
+    .dispatch ( dispatch                             ),
+    .store    ( store                                ),
+    .wr       ( wr && addr[14:7] == 8'hb2 && addr[0] ),
+    .index    ( addr[6:1]                            ),
+    .data     ( {data, lo}                           ),
+    .setr     ( ip[14]                               ),
+    .rstr     ( m[20]                                ),
+    .tdo      ( ip[17]                               ),
+    .status   ( status                               ),
+    .a        ( a                                    ),
+    .y        ( y                                    ),
+    .k        ( k                                    ),
+    .pins     ( pins                                 ),
+    .r        ( r                                    ),
+    .o        ( o                                    ),
+    .ctl      ( ctl                                  ),
+    .pdc      ( pdc                                  ),
+    .ctl_in   ( ctl_in                               )
 );
 endmodule

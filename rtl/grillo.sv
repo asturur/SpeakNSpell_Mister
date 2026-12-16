@@ -57,45 +57,87 @@ wire two_banks = tmc0281 || read_mode || math_mode;
 
 wire load_cart = cart_download && firmware && !math_mode;
 wire restart = reset || download || downloading || load_cart;
-grillo_pad navigator (
-	.math_mode(math_mode),
-	.clk(clk), .reset(restart),
-	.ms_tick(ms_tick), .powered(powered),
-	.pad(pad), .focus(focus), .held(pad_keys)
+grillo_pad navigator(
+    .math_mode ( math_mode ),
+    .clk       ( clk       ),
+    .reset     ( restart   ),
+    .ms_tick   ( ms_tick   ),
+    .powered   ( powered   ),
+    .pad       ( pad       ),
+    .focus     ( focus     ),
+    .held      ( pad_keys  )
 );
 
-grillo_keyboard keyboard (
-	.math_mode(math_mode), .wake(wake),
-	.pad_keys(pad_keys), .pressed(pressed),
-	.clk(clk), .reset(reset), .ps2_key(ps2_key),
-	.rows(r[7:0]), .k(k)
+grillo_keyboard keyboard(
+    .math_mode ( math_mode ),
+    .wake      ( wake      ),
+    .pad_keys  ( pad_keys  ),
+    .pressed   ( pressed   ),
+    .clk       ( clk       ),
+    .reset     ( reset     ),
+    .ps2_key   ( ps2_key   ),
+    .rows      ( r[7:0]    ),
+    .k         ( k         )
 );
 
 wire m0, m1, serial, pdc;
 wire [3:0] rom_add, ctl, ctl_out, ctl_oe;
 wire run = firmware && powered && !restart;
 
-tms0270 cpu (
-	.clk(clk), .reset(!run), .ce(ce_320k),
-	.wr(download && wr && addr < 27'h5980), .addr(addr[14:0]), .data(data),
-	.k(k), .r(r), .o(o), .ctl(ctl), .pdc(pdc), .ctl_in(ctl_out & ctl_oe)
+tms0270 cpu(
+    .clk    ( clk                               ),
+    .reset  ( !run                              ),
+    .ce     ( ce_320k                           ),
+    .wr     ( download && wr && addr < 27'h5980 ),
+    .addr   ( addr[14:0]                        ),
+    .data   ( data                              ),
+    .k      ( k                                 ),
+    .r      ( r                                 ),
+    .o      ( o                                 ),
+    .ctl    ( ctl                               ),
+    .pdc    ( pdc                               ),
+    .ctl_in ( ctl_out & ctl_oe                  )
 );
 
 wire ce_sample, rom_rise, rom_fall;
 wire signed [15:0] pcm;
-tms51xx speech (
-	.clk(clk), .reset(!run), .ce(ce_640k), .tmc0281(tmc0281),
-	.ctl(ctl), .pdc(pdc), .cs(r[12]), .ctl_out(ctl_out), .ctl_oe(ctl_oe),
-	.rom_rise(rom_rise), .rom_fall(rom_fall),
-	.m0(m0), .m1(m1), .rom_add(rom_add), .data_bit(serial),
-	.sample_ce(ce_sample), .sample(pcm), .talk_status()
+tms51xx speech(
+    .clk         ( clk       ),
+    .reset       ( !run      ),
+    .ce          ( ce_640k   ),
+    .tmc0281     ( tmc0281   ),
+    .ctl         ( ctl       ),
+    .pdc         ( pdc       ),
+    .cs          ( r[12]     ),
+    .ctl_out     ( ctl_out   ),
+    .ctl_oe      ( ctl_oe    ),
+    .rom_rise    ( rom_rise  ),
+    .rom_fall    ( rom_fall  ),
+    .m0          ( m0        ),
+    .m1          ( m1        ),
+    .rom_add     ( rom_add   ),
+    .data_bit    ( serial    ),
+    .sample_ce   ( ce_sample ),
+    .sample      ( pcm       ),
+    .talk_status (           )
 );
 assign audio = run ? pcm : 16'sd0;
 
-grillo_vsm voice_memory (
-	.clk(clk), .reset(!run), .two_banks(two_banks),
-	.download(download), .cart_download(load_cart), .wr(wr), .addr(addr), .data(data),
-	.rise(rom_rise), .fall(rom_fall), .m0(m0), .m1(m1), .rom_add(rom_add), .serial(serial)
+grillo_vsm voice_memory(
+    .clk           ( clk       ),
+    .reset         ( !run      ),
+    .two_banks     ( two_banks ),
+    .download      ( download  ),
+    .cart_download ( load_cart ),
+    .wr            ( wr        ),
+    .addr          ( addr      ),
+    .data          ( data      ),
+    .rise          ( rom_rise  ),
+    .fall          ( rom_fall  ),
+    .m0            ( m0        ),
+    .m1            ( m1        ),
+    .rom_add       ( rom_add   ),
+    .serial        ( serial    )
 );
 
 // R13 falling edge disconnects power. The On key bypasses the matrix scan.

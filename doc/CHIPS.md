@@ -91,7 +91,7 @@ The [TMC0270](https://www.datamath.org/Chips/TMC0270.htm) is modeled by MAME as 
 
 TI describes the controller as a modified calculator processor in [US 4,189,779, columns 29–31](patents/US4189779A.pdf#page=69). Read the [base CPU patent](https://patents.google.com/patent/US4074355A/en) together with the [learning aid modifications](https://patents.google.com/patent/US4189779A/en). The examples cover an early eight-character machine. The Italian CD2702 has its own program and output decoding.
 
-[The controller](../rtl/tms0270.sv) uses one system clock. It advances one slot per 320 kHz enable, or one instruction every 18.75 µs. [Fig. 8](patents/US4074355A.pdf#page=7) shows overlapping clocks. The table maps their active windows to RTL transfers. Each fetch overlaps execution of the preceding instruction.
+[The controller](../rtl/tms0270/tms0270.sv) uses one system clock. It advances one slot per 320 kHz enable, or one instruction every 18.75 µs. [Fig. 8](patents/US4074355A.pdf#page=7) shows overlapping clocks. The table maps their active windows to RTL transfers. Each fetch overlaps execution of the preceding instruction.
 
 | Slot | TI clocks | RTL transfer |
 | --- | --- | --- |
@@ -102,9 +102,9 @@ TI describes the controller as a modified calculator processor in [US 4,189,779,
 | 4 | φ2, φ4 | Use that status for branch and call. Advance the program counter, update X, latch fixed functions and read the microinstruction PLA. |
 | 5 | φ2, φ3 | Read the addressed RAM nibble and the parallel DAM nibble for the next ALU operation. |
 
-The feedback counter and one-level return register follow [Figs. 18–21](patents/US4074355A.pdf#page=17). [Table IX-0](patents/US4189779A.pdf#page=75) gives a branch from address `0F` to `57`. The branch latch enables a simultaneous microinstruction. The [datapath](../rtl/tms0270_alu.sv) uses the two adder buses, delayed carry and conditional store from Figs. 10–12 and 15–16 of US 4,074,355. See [Tables I–II](patents/US4074355A.pdf#page=42) for the controls.
+The feedback counter and one-level return register follow [Figs. 18–21](patents/US4074355A.pdf#page=17). [Table IX-0](patents/US4189779A.pdf#page=75) gives a branch from address `0F` to `57`. The branch latch enables a simultaneous microinstruction. The [datapath](../rtl/tms0270/tms0270_alu.sv) uses the two adder buses, delayed carry and conditional store from Figs. 10–12 and 15–16 of US 4,074,355. See [Tables I–II](patents/US4074355A.pdf#page=42) for the controls.
 
-The [I/O circuit](../rtl/tms0270_io.sv) follows [Figs. 15a–18](patents/US4189779A.pdf#page=35). TDO with status set saves four low bits. TDO with status clear takes two more bits from A to address the output PLA. R12 selects the speech chip, R11 enables accumulator output and R10 supplies PDC. When reading speech, the [board](../rtl/grillo.sv) masks each CTL bit with the synthesizer’s output enable. TEST TALK drives CTL1 alone. During speech access the display retains its last decoded pattern.
+The [I/O circuit](../rtl/tms0270/tms0270_io.sv) follows [Figs. 15a–18](patents/US4189779A.pdf#page=35). TDO with status set saves four low bits. TDO with status clear takes two more bits from A to address the output PLA. R12 selects the speech chip, R11 enables accumulator output and R10 supplies PDC. When reading speech, the [board](../rtl/grillo.sv) masks each CTL bit with the synthesizer’s output enable. TEST TALK drives CTL1 alone. During speech access the display retains its last decoded pattern.
 
 The [controller test](../sim/tms0270_tb.sv) exercises these transfers with synthetic data. The [firmware tests](../docs/simulation.md#firmware-and-mame) check all nine sets and fail if both chips drive CTL together.
 

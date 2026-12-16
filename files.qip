@@ -7,9 +7,9 @@ set_global_assignment -name SYSTEMVERILOG_FILE rtl/tms51xx/tms51xx_interp.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/tms51xx/tms51xx_exc.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/tms51xx/tms51xx_dac.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/tms51xx/tms51xx.sv
-set_global_assignment -name SYSTEMVERILOG_FILE rtl/tms0270_alu.sv
-set_global_assignment -name SYSTEMVERILOG_FILE rtl/tms0270_io.sv
-set_global_assignment -name SYSTEMVERILOG_FILE rtl/tms0270.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/tms0270/tms0270_alu.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/tms0270/tms0270_io.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/tms0270/tms0270.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/tms6100.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/grillo_vsm.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/grillo_pad.sv

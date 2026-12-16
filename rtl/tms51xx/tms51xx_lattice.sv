@@ -24,9 +24,12 @@ wire signed [13:0] operand = t == 10 ? y :
                               t == 11 ? {excitation, 6'b0} :
                               t >= 12 ? delayed : last;
 wire signed [13:0] product;
-tms51xx_mult mult (
-	.clk(clk), .enable(tick), .coefficient(coefficient),
-	.value(operand), .product(product)
+tms51xx_mult mult(
+    .clk         ( clk         ),
+    .enable      ( tick        ),
+    .coefficient ( coefficient ),
+    .value       ( operand     ),
+    .product     ( product     )
 );
 
 // Ignore the preceding utterance's products until the pipeline refills.

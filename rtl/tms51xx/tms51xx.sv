@@ -71,39 +71,94 @@ wire [7:0] pitch;
 wire signed [7:0] excitation;
 wire signed [13:0] y;
 
-tms51xx_ctrl ctrl (
-	.clk(clk), .reset(reset), .ce(ce), .rise(rom_rise), .tick(tick),
-	.pdc(pdc), .cs(cs), .ctl(ctl), .ctl_out(ctl_out), .ctl_oe(ctl_oe),
-	.talk_status(talk_status), .frame_read(frame_read && !paused), .data_bit(data_bit),
-	.m0(m0), .m1(m1), .rom_add(rom_add), .clear(clear), .speak(speak), .slow(slow)
+tms51xx_ctrl ctrl(
+    .clk         ( clk                   ),
+    .reset       ( reset                 ),
+    .ce          ( ce                    ),
+    .rise        ( rom_rise              ),
+    .tick        ( tick                  ),
+    .pdc         ( pdc                   ),
+    .cs          ( cs                    ),
+    .ctl         ( ctl                   ),
+    .ctl_out     ( ctl_out               ),
+    .ctl_oe      ( ctl_oe                ),
+    .talk_status ( talk_status           ),
+    .frame_read  ( frame_read && !paused ),
+    .data_bit    ( data_bit              ),
+    .m0          ( m0                    ),
+    .m1          ( m1                    ),
+    .rom_add     ( rom_add               ),
+    .clear       ( clear                 ),
+    .speak       ( speak                 ),
+    .slow        ( slow                  )
 );
 
-tms51xx_frame frame (
-	.clk(clk), .reset(restart), .tick(advance), .t(t),
-	.speak(speak), .slow(slow), .data_bit(data_bit), .read_bit(frame_read),
-	.talk_status(talking), .active(active), .ip(ip), .pc(pc),
-	.write_cycle(write_cycle), .code(code), .clear_params(clear_params),
-	.zero_high(zero_high), .inhibit(inhibit), .unvoiced(unvoiced), .pitch_zero(pitch_zero)
+tms51xx_frame frame(
+    .clk          ( clk          ),
+    .reset        ( restart      ),
+    .tick         ( advance      ),
+    .t            ( t            ),
+    .speak        ( speak        ),
+    .slow         ( slow         ),
+    .data_bit     ( data_bit     ),
+    .read_bit     ( frame_read   ),
+    .talk_status  ( talking      ),
+    .active       ( active       ),
+    .ip           ( ip           ),
+    .pc           ( pc           ),
+    .write_cycle  ( write_cycle  ),
+    .code         ( code         ),
+    .clear_params ( clear_params ),
+    .zero_high    ( zero_high    ),
+    .inhibit      ( inhibit      ),
+    .unvoiced     ( unvoiced     ),
+    .pitch_zero   ( pitch_zero   )
 );
 
-tms51xx_interp interp (
-	.clk(clk), .reset(quiet), .tick(advance), .tmc0281(tmc0281), .t(t),
-	.ip(ip), .pc(pc), .code(code), .write_cycle(write_cycle),
-	.clear_params(clear_params), .zero_high(zero_high), .inhibit(inhibit),
-	.coefficient(coefficient), .pitch(pitch)
+tms51xx_interp interp(
+    .clk          ( clk          ),
+    .reset        ( quiet        ),
+    .tick         ( advance      ),
+    .tmc0281      ( tmc0281      ),
+    .t            ( t            ),
+    .ip           ( ip           ),
+    .pc           ( pc           ),
+    .code         ( code         ),
+    .write_cycle  ( write_cycle  ),
+    .clear_params ( clear_params ),
+    .zero_high    ( zero_high    ),
+    .inhibit      ( inhibit      ),
+    .coefficient  ( coefficient  ),
+    .pitch        ( pitch        )
 );
 
-tms51xx_exc exc (
-	.clk(clk), .reset(quiet), .tick(advance), .t(t), .tmc0281(tmc0281),
-	.unvoiced(unvoiced), .pitch_zero(pitch_zero), .pitch(pitch), .excitation(excitation)
+tms51xx_exc exc(
+    .clk        ( clk        ),
+    .reset      ( quiet      ),
+    .tick       ( advance    ),
+    .t          ( t          ),
+    .tmc0281    ( tmc0281    ),
+    .unvoiced   ( unvoiced   ),
+    .pitch_zero ( pitch_zero ),
+    .pitch      ( pitch      ),
+    .excitation ( excitation )
 );
 
-tms51xx_lattice lattice (
-	.clk(clk), .reset(quiet), .tick(advance), .t(t), .coefficient(coefficient),
-	.excitation(excitation), .y(y)
+tms51xx_lattice lattice(
+    .clk         ( clk         ),
+    .reset       ( quiet       ),
+    .tick        ( advance     ),
+    .t           ( t           ),
+    .coefficient ( coefficient ),
+    .excitation  ( excitation  ),
+    .y           ( y           )
 );
 
-tms51xx_dac dac (
-	.clk(clk), .reset(quiet || clear || paused), .strobe(sample_ce), .y(y), .sample(sample)
+tms51xx_dac dac(
+    .clk    ( clk                      ),
+    .reset  ( quiet || clear || paused ),
+    .strobe ( sample_ce                ),
+    .y      ( y                        ),
+    .sample ( sample                   )
 );
 endmodule
