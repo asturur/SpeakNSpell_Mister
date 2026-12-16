@@ -53,7 +53,8 @@ assign BUTTONS = 0;
 localparam CONF_STR = {
 	"SpeakNSpell;;",
 	"-,Speak & Spell / Read / Math;",
-	"F1,BINVSM,Load firmware or VSM;",
+	"O[14:12],Machine,Grillo,Dictee Magique,Speak n Spell,Speak n Read,Speak n Math;",
+	"F1,BIN,Load firmware;",
 	"F2,VSMBIN,Load module;",
 	"F3,PNL,Load panel;",
 	"O[122:121],Aspect ratio,Original,Full Screen,[ARC1],[ARC2];",
@@ -115,7 +116,7 @@ wire [143:0] digits;
 wire eight_digits, read_mode;
 grillo grillo (
 	.clk(clk_sys), .reset(reset), .ps2_key(ps2_key),
-	.patent_filter(status[3]),
+	.machine(status[14:12]), .patent_filter(status[3]),
 	.pad(joystick[7:0]), .focus(focus), .pressed(pressed),
 	.cart_download(ioctl_download && ioctl_index[7:0] == 2),
 	.download(ioctl_download && ioctl_index[7:0] == 1),

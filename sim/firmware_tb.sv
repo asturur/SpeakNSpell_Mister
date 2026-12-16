@@ -1,6 +1,7 @@
 module firmware_tb;
 reg clk = 0, reset = 1, download = 0, wr = 0;
 reg cart_download = 0;
+reg [2:0] machine;
 reg [10:0] ps2 = 0;
 reg [7:0] pad = 0;
 wire [5:0] focus;
@@ -17,7 +18,7 @@ grillo dut (
 	.clk(clk), .reset(reset), .pad(pad), .ps2_key(ps2),
 	.focus(focus), .pressed(), .powered(powered),
 	.eight_digits(eight_digits), .read_mode(read_mode), .digits(digits),
-	.patent_filter(patent_filter), .audio(audio),
+	.machine(machine), .patent_filter(patent_filter), .audio(audio),
 	.cart_download(cart_download), .download(download),
 	.wr(wr), .addr(addr), .data(data)
 );
@@ -52,24 +53,24 @@ wire [143:0] prompt = reading ? 144'h0000_0000_0000_0000_0000_0000_00f3_00f7_140
                        french ? 144'h0000_00f7_0000_00f9_0038_0038_00f9_00f3_00f9 :
                        english ? 144'h0000_00f7_0000_0000_0038_0038_00f9_00f3_00ed :
                            144'h0000_00f7_0000_0309_1430_0309_20f3_0039_00ed;
-task load(input bit corrupt);
+task load;
 	begin
 		download = 1;
 		repeat (3) @(negedge clk);
 		for (i = 0; i < size; i = i+1) begin
 			wr = 1;
 			addr = i[26:0];
-			data = image[i] ^ {7'd0, corrupt && i == 16384};
+			data = image[i];
 			@(negedge clk);
 			wr = 0;
 			@(negedge clk);
 		end
 		download = 0;
-		@(negedge clk);
-		while (!dut.done) @(negedge clk);
-		if (dut.firmware !== !corrupt || dut.tmc0281 !== (english && !corrupt) ||
-		    dut.math_mode !== (math && !corrupt) || read_mode !== (reading && !corrupt) ||
-		    eight_digits !== ((english || french) && !corrupt)) $fatal(1, "Firmware verification");
+		repeat (3) @(negedge clk);
+		if (!dut.run || dut.tmc0281 !== english || dut.math_mode !== math ||
+		    read_mode !== reading || eight_digits !== (english || french))
+			$fatal(1, "Machine configuration at boot");
+		if (digits !== 0) $fatal(1, "Loader status persisted after boot");
 	end
 endtask
 
@@ -100,6 +101,7 @@ initial begin
 	reading = $test$plusargs("snread");
 	math84 = $test$plusargs("snmatha");
 	math = math84 || $test$plusargs("snmath");
+	machine = math ? 3'd4 : reading ? 3'd3 : english ? 3'd2 : french ? 3'd1 : 3'd0;
 	size = (english || math || reading) ? 39296 : 22912;
 	fd = $fopen(path, "rb");
 	if (fd == 0 || $fread(image, fd) != size) $fatal(1, "bad image");
@@ -108,8 +110,9 @@ initial begin
 	if ($value$plusargs("patent_pcm=%s", path)) patent_pcm = $fopen(path, "wb");
 	repeat (8) @(negedge clk);
 	reset = 0;
-	load(1);
-	load(0);
+	load();
+	// A pending OSD choice must not affect playback, wake or OSD reset.
+	machine = math ? 3'd0 : 3'd4;
 	while (samples < 4000) @(negedge clk);
 	patent_filter = 1;
 	if (dut.use_patent) $fatal(1, "unexpected initial filter");
@@ -119,7 +122,7 @@ initial begin
 		// Slot 2 must have no effect on a machine without a cartridge connector.
 		cart_download = 1;
 		repeat (8) @(negedge clk);
-		if (!dut.run || visible !== prompt || dut.voice_memory.cart_loading)
+		if (!dut.run || visible !== prompt || dut.load_cart)
 			$fatal(1, "Module transfer interrupted Math");
 		cart_download = 0;
 	end else if (!reading) select_key(1);
@@ -163,7 +166,7 @@ initial begin
 	reset = 0;
 	repeat (reading ? 24000000 : 4000000) @(negedge clk);
 	if (visible !== prompt) $fatal(1, "OSD reset");
-	$display("PASS image CRC, boot, start, both filters, PS/2 power off, pad wake and reset");
+	$display("PASS machine selection, boot, start, both filters, PS/2 power off, pad wake and reset");
 	$finish;
 end
 initial #850000000 $fatal(1, "firmware timeout");

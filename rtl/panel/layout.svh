@@ -9,4 +9,3 @@ localparam [8:0] KEY_X = 9'd15;
 localparam [8:0] KEY_Y = 9'd99;
 localparam [4:0] KEY_W = 5'd29;
 localparam [4:0] KEY_H = 5'd26;
-localparam [4:0] CAP_INSET = 5'd2;

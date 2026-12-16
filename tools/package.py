@@ -6,9 +6,9 @@ from xml.etree.ElementTree import ParseError
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 if __package__:
-    from .prepare_sd import check_panel, read_launchers
+    from .prepare_sd import read_launchers
 else:
-    from prepare_sd import check_panel, read_launchers
+    from prepare_sd import read_launchers
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -20,14 +20,7 @@ def package(rbf, output):
         raise ValueError("Use a .zip output filename.")
     releases = ROOT / "releases"
     launchers = read_launchers(releases)
-    # The built-in panel is also supplied for restoring it without a restart.
-    grillo = releases / "Grillo.pnl"
-    check_panel(grillo)
-    assets = {grillo}
-    for launcher, panel in launchers.values():
-        assets.add(launcher)
-        if panel:
-            assets.add(panel)
+    assets = {asset for pair in launchers.values() for asset in pair}
     output.parent.mkdir(parents=True, exist_ok=True)
     with ZipFile(output, "w", ZIP_DEFLATED) as archive:
         archive.write(rbf, "SD/_Other/SpeakNSpell.rbf")

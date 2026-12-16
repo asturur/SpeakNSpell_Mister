@@ -1,29 +1,36 @@
 module grillo_tb;
 reg clk = 0, reset = 1, download = 0;
-reg cart_download = 0;
+reg cart_download = 0, wr = 0;
+reg [2:0] machine = 0;
 reg [10:0] ps2 = 0;
 wire [143:0] digits;
 wire powered;
+wire signed [15:0] audio;
 always #1 clk = ~clk;
 grillo dut (
 	.clk(clk), .reset(reset), .pad(8'd0), .ps2_key(ps2),
 	.focus(), .pressed(), .powered(powered),
 	.eight_digits(), .read_mode(), .digits(digits),
-	.patent_filter(1'b0), .audio(),
+	.machine(machine), .patent_filter(1'b0), .audio(audio),
 	.cart_download(cart_download), .download(download),
-	.wr(1'b0), .addr(27'd0), .data(8'd0)
+	.wr(wr), .addr(27'd0), .data(8'ha5)
 );
 
-task send_key(input [8:0] code, input bit down);
+localparam [143:0] LOAD_ROM  = 144'h0000_1836_003f_20f3_0000_030f_00f7_003f_0038;
+
+task check_status(input [143:0] expected);
 	begin
-		ps2 = {~ps2[10], down, code};
-		repeat (1200) @(negedge clk);
+		if (digits !== expected || audio !== 0 || powered !== 1 || dut.run !== 0)
+			$fatal(1, "Loader state: display %h, audio %d, power %b", digits, audio, powered);
 	end
 endtask
+
 task tap(input [8:0] code);
 	begin
-		send_key(code, 1);
-		send_key(code, 0);
+		ps2 = {~ps2[10], 1'b1, code};
+		repeat (1200) @(negedge clk);
+		ps2 = {~ps2[10], 1'b0, code};
+		repeat (1200) @(negedge clk);
 	end
 endtask
 
@@ -38,38 +45,46 @@ initial begin
 		rom = rom + dut.ce_160k;
 	end
 	if (speech !== 40 || cpu !== 20 || rom !== 10) $fatal(1, "clock enables");
-	if (digits[31:16] !== 16'h00bd || digits[111:96] !== 16'h003f) $fatal(1, "GRILLO");
-	send_key('h1c, 1);
-	send_key('h1c, 1);
-	if (digits !== {16'h00f7, 128'd0}) $fatal(1, "A or typematic");
-	send_key('h1c, 0);
-	tap('h1a);
-	if (digits !== {16'h1409, 16'h00f7, 112'd0}) $fatal(1, "AZ");
-	tap('h171);
-	if (digits !== {16'h00f7, 128'd0}) $fatal(1, "Cancella");
-	tap('h15a);
-	if (dut.diagnostic.message !== "CONTROLLO") $fatal(1, "Controllo");
-	tap('h16c);
-	if (dut.diagnostic.message !== "   VIA   ") $fatal(1, "Via");
-	send_key('h03d, 1);
-	if (dut.vss !== 5'b00100 || dut.diagnostic.message !== " ALFABETO") $fatal(1, "Vss");
-	send_key('h03d, 0);
-	tap('h006);
-	if (powered !== 0 || digits !== 0) $fatal(1, "Stop");
+	check_status(LOAD_ROM);
+	tap(9'h01c); // A
+	tap(9'h006); // Off
+	check_status(LOAD_ROM);
+
 	cart_download = 1;
 	repeat (4) @(negedge clk);
+	if (dut.load_cart) $fatal(1, "Module accepted without firmware");
 	cart_download = 0;
-	if (powered || dut.voice_memory.cart_loading)
-		$fatal(1, "Module transfer woke the diagnostic");
-	tap('h005);
-	if (powered !== 1 || dut.diagnostic.message !== " SCRIVI  ") $fatal(1, "Scrivi");
+	check_status(LOAD_ROM);
+
+	// A single arbitrary byte is enough to release reset after download.
+	machine = 4;
 	download = 1;
-	repeat (700) @(negedge clk);
-	if (dut.diagnostic.message !== "  CHECK  ") $fatal(1, "check");
+	@(negedge clk);
+	machine = 0;
+	wr = 1;
+	@(negedge clk);
+	wr = 0;
+	repeat (2) @(negedge clk);
+	check_status(0);
 	download = 0;
-	repeat (700) @(negedge clk);
-	if (dut.diagnostic.message !== "ROM ERROR") $fatal(1, "empty file");
-	$display("PASS clocks, keyboard, grid scan, power and ROM status");
+	@(negedge clk);
+	if (dut.run !== 1 || dut.math_mode !== 1 || dut.focus !== 29)
+		$fatal(1, "Expected immediate Math boot");
+	reset = 1;
+	repeat (3) @(negedge clk);
+	reset = 0;
+	@(negedge clk);
+	if (dut.run !== 1 || dut.math_mode !== 1) $fatal(1, "Machine lost across reset");
+
+	download = 1;
+	wr = 1;
+	@(negedge clk);
+	download = 0;
+	wr = 0;
+	@(negedge clk);
+	if (dut.run !== 1 || dut.math_mode !== 0 || dut.focus !== 1)
+		$fatal(1, "Expected Grillo on second download");
+	$display("PASS clocks, startup, unchecked firmware, machine selection and reset");
 	$finish;
 end
 endmodule

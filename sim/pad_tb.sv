@@ -6,7 +6,7 @@ reg [7:0] pad = 0, rows = 0;
 reg [10:0] ps2 = 0;
 wire [5:0] focus;
 wire [39:0] held, pressed;
-wire [4:0] k, vss;
+wire [4:0] k;
 always #1 clk = ~clk;
 grillo_pad #(.DELAY_MS(4), .REPEAT_MS(2)) navigator (
 	.math_mode(math_mode),
@@ -16,7 +16,7 @@ grillo_pad #(.DELAY_MS(4), .REPEAT_MS(2)) navigator (
 grillo_keyboard keyboard (
 	.math_mode(math_mode), .wake(wake),
 	.clk(clk), .reset(reset), .ps2_key(ps2), .rows(rows),
-	.pad_keys(held), .pressed(pressed), .k(k), .vss(vss)
+	.pad_keys(held), .pressed(pressed), .k(k)
 );
 
 task drive(input [7:0] value);
@@ -38,7 +38,9 @@ reg [5:0] positions [0:27], contacts [0:27];
 reg [8:0] codes [0:27];
 task check_math(input bit keyboard_input);
 	begin
-		if (pressed !== (40'b1 << pos) || vss != 0 || wake !== (pos == 9))
+		rows = 0;
+		@(negedge clk);
+		if (pressed !== (40'b1 << pos) || k !== 0 || wake !== (pos == 9))
 			$fatal(1,"Math key %d, PS/2 %b",pos,keyboard_input);
 		for (r = 0; r < 8; r = r+1) begin
 			rows = 1 << r;
@@ -62,7 +64,9 @@ initial begin
 		// Stop..Aiuto on R7, Indovina..Scrivi on Vss, A..Controllo on R0..R5.
 		scan_row = i < 5 ? 7 : i < 10 ? -1 : (i-10)/5;
 		expected = 5'b1 << (i%5);
-		if (vss !== (scan_row == -1 ? expected : 0)) $fatal(1,"Vss %d",i);
+		rows = 0;
+		@(negedge clk);
+		if (k !== (scan_row == -1 ? expected : 0)) $fatal(1,"Vss %d",i);
 		for (r = 0; r < 8; r = r+1) begin
 			rows = 1 << r;
 			@(negedge clk);
@@ -112,7 +116,7 @@ initial begin
 	if (pressed !== 0 || focus !== 9) $fatal(1,"held Stop powered on");
 	drive(0);
 	drive(16);
-	if (vss !== 16) $fatal(1,"Scrivi wake");
+	if (!wake || k !== 16) $fatal(1,"Scrivi wake");
 	$display("PASS all 40 pad keys, matrix, wrap, repeat, shortcuts, PS/2 overlap and wake");
 	math_mode = 1;
 	reset = 1;

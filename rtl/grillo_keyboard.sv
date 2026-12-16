@@ -7,8 +7,7 @@ module grillo_keyboard (
 	input   [7:0] rows,
 	input  [39:0] pad_keys,
 	output [39:0] pressed,
-	output  [4:0] k,
-	output  [4:0] vss
+	output  [4:0] k
 );
 
 reg toggle;
@@ -119,7 +118,7 @@ wire [39:0] math_matrix = {
 };
 assign pressed = math_mode ? math_keys : {combined[29:0], combined[44:35]};
 assign wake = pressed[9];
-assign vss = math_mode ? 5'd0 : combined[44:40];
+wire [4:0] vss = math_mode ? 5'd0 : combined[44:40];
 wire [39:0] matrix = math_mode ? math_matrix : combined[39:0];
 reg [4:0] selected;
 integer i;

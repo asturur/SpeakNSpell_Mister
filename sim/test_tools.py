@@ -42,6 +42,21 @@ class ReleaseTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Invalid snspellit image"):
                 pack_rom.build(self.root)
 
+    def test_grillo_key_mask(self):
+        # The panel mask replaces the original RTL key outlines.
+        pixels = (package.ROOT / "releases/Grillo.pnl").read_bytes()[196:-4]
+        for y in range(224):
+            for x in range(320):
+                dx, dy = (x - 15) % 29, (y - 99) % 26
+                edge_x, edge_y = min(dx, 28 - dx), min(dy, 25 - dy)
+                expected = (
+                    15 <= x < 305
+                    and 99 <= y < 203
+                    and min(edge_x, edge_y) >= 2
+                    and edge_x + edge_y >= 7
+                )
+                self.assertEqual(bool(pixels[y * 320 + x] & 0x40), expected, (x, y))
+
     def test_invalid_panel(self):
         panel = self.root / "test.pnl"
         valid = (package.ROOT / "releases/Grillo.pnl").read_bytes()
@@ -52,6 +67,33 @@ class ReleaseTests(unittest.TestCase):
         panel.write_bytes(pixels + crc32(pixels).to_bytes(4, "little"))
         with self.assertRaises(ValueError):
             prepare_sd.check_panel(panel)
+
+    def test_launcher_requires_panel(self):
+        launcher = self.root / "Grillo.mgl"
+        launcher.write_text(
+            "<mistergamedescription><rbf>_Other/SpeakNSpell</rbf>"
+            '<file index="1" path="Grillo.bin"/></mistergamedescription>'
+        )
+        with self.assertRaisesRegex(ValueError, "Invalid core or file slots"):
+            prepare_sd.read_launchers(self.root)
+
+    def test_launcher_machine(self):
+        launcher = self.root / "test.mgl"
+        for option in ("", '<option name="Machine" value="Speak n Math"/>'):
+            launcher.write_text(
+                "<mistergamedescription><rbf>_Other/SpeakNSpell</rbf>"
+                f"{option}"
+                '<file index="1" path="SpeakNRead.bin"/>'
+                '<file index="3" path="SpeakNRead.pnl"/></mistergamedescription>'
+            )
+            with self.assertRaisesRegex(ValueError, "Expected Machine Speak n Read"):
+                prepare_sd.read_launchers(self.root)
+
+    def test_machine_option_order(self):
+        top = (package.ROOT / "SpeakNSpell.sv").read_text()
+        labels = ["Grillo", "Dictee Magique", "Speak n Spell", "Speak n Read", "Speak n Math"]
+        self.assertIn("O[14:12],Machine," + ",".join(labels) + ";", top)
+        self.assertEqual(set(prepare_sd.MACHINES.values()), set(labels))
 
     def test_invalid_panel_path(self):
         launcher = self.root / "test.mgl"
@@ -80,7 +122,11 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn("Skipped snread", output.getvalue())
         self.assertEqual(list(other.glob("*.mgl")), [other / "Il Grillo Parlante.mgl"])
         games = self.root / "games/SpeakNSpell"
-        self.assertEqual(list(games.iterdir()), [games / "Grillo.bin"])
+        self.assertEqual((games / "Grillo.bin").read_bytes(), b"test firmware")
+        self.assertEqual(
+            (games / "Grillo.pnl").read_bytes(), (package.ROOT / "releases/Grillo.pnl").read_bytes()
+        )
+        self.assertEqual(len(list(games.iterdir())), 2)
 
     def test_setup_archive(self):
         rbf = self.root / "test.rbf"

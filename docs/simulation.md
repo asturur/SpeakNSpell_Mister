@@ -26,7 +26,7 @@ for model in snspellua snspelluk snspell snspelljp snspellfr snread snmath snmat
 done
 ```
 
-The test rejects a corrupted image, boots the correct one, presses Go, powers off with F2, wakes with the pad and resets. It checks the first exercise on Read and Math and enters B on spelling units. The test changes filters twice during playback and records both continuously. The comparison WAV plays five seconds of MAME-compatible RTL, half a second of silence and five seconds of TI patent RTL at the same gain. The MAME regression schedules Go, Départ or Via one video frame ahead in MAME to select the same word. It compares 64,000 signed samples on Read and Math and 49,000 on each spelling unit after matching the speaker gain. MAME marks speech imperfect on all nine sets, so agreement with it leaves physical speaker fidelity unverified.
+Each run boots the selected machine, changes the pending OSD setting, presses Go, powers off with F2, wakes with the pad and resets. The active machine must stay the same throughout. It checks the first exercise on Read and Math and enters B on spelling units. The test changes filters twice during playback and records both continuously. The comparison WAV plays five seconds of MAME-compatible RTL, half a second of silence and five seconds of TI patent RTL at the same gain. The MAME regression schedules Go, Départ or Via one video frame ahead in MAME to select the same word. It compares 64,000 signed samples on Read and Math and 49,000 on each spelling unit after matching the speaker gain. MAME marks speech imperfect on all nine sets, so agreement with it leaves physical speaker fidelity unverified.
 
 ### Serial memory
 
@@ -34,7 +34,7 @@ For the optional [TMS6100 comparison](../doc/CHIPS.md#serial-memory-comparison),
 
 ## Rendering a frame
 
-Use Python 3 with Pillow, Icarus Verilog and vvp to capture a frame from the video RTL. The default inputs reproduce the Italian boot display. Key numbers run from 0 (Stop) to 39 (Controllo) in row order. Use `--digits` for nine four-digit hexadecimal masks, leftmost digit first.
+Use Python 3 with Pillow, Icarus Verilog and vvp to capture a frame from the video RTL. The renderer loads `Grillo.pnl` by default to reproduce the Italian launcher. Key numbers run from 0 (Stop) to 39 (Controllo) in row order. Use `--digits` for nine four-digit hexadecimal masks, leftmost digit first.
 
 ```sh
 python3 sim/render.py sim/grillo-fpga.png --scale 3
@@ -47,13 +47,13 @@ python3 sim/render.py sim/speaknmath-fpga.png --math --scale 3
 python3 sim/render.py /tmp/grillo-b.png --focus 11 --pressed
 ```
 
-The [artwork generator](../tools/panel_art.py) uses only the Python standard library. Run `python3 tools/panel_art.py` after editing it to refresh the [panel data](../rtl/panel/). The generated artwork is included in the project.
+The [artwork generator](../tools/panel_art.py) uses only the Python standard library. Run `python3 tools/panel_art.py` after editing it to refresh the [panel files](../releases/) and [VFD stencils and layout](../rtl/panel/). The generated artwork is included in the project.
 
 ## Loadable panel ROMs
 
 Use **Load panel** to try a different `.pnl` without restarting the game or changing the voice. Each file contains the artwork and the key outlines for selection and press feedback. Only one downloadable panel occupies FPGA memory. More panels take space only on the SD card.
 
-The [panel loader](../rtl/panel_rom.sv) receives a 71,880-byte file in MiSTer slot 3. It checks sequential addresses, size, signature, reserved bits and CRC before switching to the new artwork at a frame boundary. During a transfer or after a failed check it uses the built-in Italian [tile map](../rtl/panel/). Slot 1 is reserved for firmware and slot 2 for an expansion module.
+The [panel loader](../rtl/panel_rom.sv) receives a 71,880-byte file in MiSTer slot 3. It checks sequential addresses, size, signature and reserved bits before switching to the new artwork at a frame boundary. Only the packaging tools check the trailing CRC32. Until a valid panel loads, the VFD remains visible on black and key feedback is hidden. Loading new firmware or starting a panel transfer clears the previous artwork. Slot 1 is reserved for firmware and slot 2 for an expansion module.
 
 | Byte offset | Size | Data |
 | ---: | ---: | --- |
@@ -78,9 +78,11 @@ Edit [panel_art.py](../tools/panel_art.py) for visual changes. Keep [panel_layou
 | Keyboard | (15, 99) | 290 × 104 | Ten columns and four rows of 29 × 26 cells |
 | First key cap | (17, 101) | 25 × 22 | Two-pixel inset in each cell |
 
-Regenerate with `python3 tools/panel_art.py` and run `./sim/test.sh`. Copy the updated `.pnl` from `releases/` to MiSTer and use **Load panel** to see it. Only changes to the built-in startup art or display geometry require a new RBF. The [video test](../sim/video_tb.sv) independently checks the positions and cell sizes, so regenerating the assets cannot silently move the controls. Refresh the preview with the [render command](#rendering-a-frame).
+Regenerate with `python3 tools/panel_art.py` and run `./sim/test.sh`. Copy the updated `.pnl` from `releases/` to MiSTer and use **Load panel** to see it. All artwork, including `Grillo.pnl`, can be replaced without rebuilding the core. Changing the VFD stencils or RTL layout constants requires a new RBF. The [video test](../sim/video_tb.sv) independently checks the positions and cell sizes, so regenerating the assets cannot silently move the controls. Refresh the preview with the [render command](#rendering-a-frame).
 
 ## Implementation
+
+[Machine selection](insstallation.md#choose-the-machine) uses OSD bits `[14:12]`. The loader latches the option on the first cycle of a firmware download. The machine determines how many speech banks are visible. The CPU starts as soon as the download ends. The board test uses a one-byte transfer to exercise this path, and the VSM test reads modified speech data through the serial pins.
 
 - [Board wiring](../rtl/grillo.sv) connects the [TMS0270](../rtl/tms0270.sv), [keyboard](../rtl/grillo_keyboard.sv), power latch and [display](../rtl/vfd_video.sv). The eight-character displays leave grid R8 disconnected. Math uses columns 0, 2–5, 8 and 9 of the keyboard grid and scans On through R6. A 20 ms window accumulates the lit segments between filament pulses. Video is 320 × 224 at 60.01 Hz with optional line doubling.
 - [CD2801 / TMC0281](../rtl/rodimus/cd2801.sv) reads the [serial voice memory](../rtl/grillo_vsm.sv) and outputs signed 8 kHz mono samples to both MiSTer audio channels. The [chip notes](../doc/CHIPS.md) describe the decoder, licenses, packed image and remaining limitations.

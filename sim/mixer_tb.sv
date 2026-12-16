@@ -7,9 +7,13 @@ assign gamma_bus[20:0] = {clk,20'b0};
 wire ce, de, hs, vs;
 wire [23:0] rgb;
 always #1 clk = ~clk;
+reg download = 0;
+reg [26:0] addr = 0;
+reg [7:0] data = 0;
+reg [7:0] panel [0:71879];
 grillo_video dut (
-	.io_clk(clk), .panel_download(1'b0), .panel_clear(1'b0),
-	.io_wr(1'b0), .io_addr(27'd0), .io_data(8'd0),
+	.io_clk(clk), .panel_download(download), .panel_clear(1'b0),
+	.io_wr(download), .io_addr(addr), .io_data(data),
 	.eight_digits(1'b0), .read_mode(1'b0),
 	.clk(clk), .scandouble(doubled), .hoffset(hoffset), .voffset(voffset),
 	.digits(144'h0000_00f7_0000_0309_1430_0309_20f3_0039_00ed),
@@ -82,6 +86,19 @@ task automatic measure(input integer dx, dy, scale);
 	end
 endtask
 initial begin
+	integer fd, i;
+	fd = $fopen("releases/Grillo.pnl", "rb");
+	if (!fd || $fread(panel, fd) != 71880) $fatal(1, "bad Grillo panel");
+	$fclose(fd);
+	for (i = 0; i < 71880; i = i+1) begin
+		@(negedge clk);
+		download = 1;
+		addr = i[26:0];
+		data = panel[i];
+	end
+	@(negedge clk);
+	download = 0;
+	wait (dut.panel.panel_enabled);
 	measure(0,0,1);
 	measure(-8,7,1);
 	measure(7,-8,1);

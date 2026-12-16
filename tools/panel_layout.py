@@ -47,7 +47,6 @@ def rtl_header():
         "KEY_Y",
         "KEY_W",
         "KEY_H",
-        "CAP_INSET",
     ):
         value = globals()[name]
         bits = 9 if name.endswith(("_X", "_Y")) else 6 if name == "DIGIT_H" else 5

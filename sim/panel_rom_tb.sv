@@ -12,7 +12,7 @@ panel_rom dut (.*);
 
 localparam SIZE = 71880;
 reg [7:0] bytes [0:SIZE];
-task load(input string path, input integer length, input integer corrupt);
+task load(input string path, input integer length, input integer flip, input bit expected);
 	integer fd, i;
 	begin
 		fd = $fopen(path, "rb");
@@ -27,7 +27,7 @@ task load(input string path, input integer length, input integer corrupt);
 			end
 			wr = 1;
 			addr = i;
-			data = bytes[i] ^ (i == corrupt);
+			data = bytes[i] ^ (i == flip);
 			@(negedge io_clk);
 		end
 		download = 0;
@@ -37,15 +37,15 @@ task load(input string path, input integer length, input integer corrupt);
 		frame_start = 1;
 		@(negedge clk);
 		frame_start = 0;
-		if (enabled !== (length == SIZE && corrupt == -1))
-			$fatal(1, "validation length %d corruption %d", length, corrupt);
+		if (enabled !== expected)
+			$fatal(1, "panel length %d, modified byte %d", length, flip);
 	end
 endtask
 
 task check_panel(input string path);
 	integer i, entry;
 	begin
-		load(path, SIZE,-1);
+		load(path, SIZE, -1, 1);
 		for (i = 0; i <= 320*224; i = i+1) begin
 			pixel_addr = i % (320*224);
 			@(negedge clk);
@@ -61,8 +61,10 @@ endtask
 
 initial begin
 	check_panel("releases/Speak1978.pnl");
-	load("releases/Speak1980.pnl", SIZE-1,-1);
-	load("releases/Speak1980.pnl", SIZE, 196);
+	load("releases/Speak1980.pnl", SIZE-1, -1, 0);
+	load("releases/Speak1980.pnl", SIZE, 0, 0);
+	load("releases/Speak1980.pnl", SIZE, 196, 1);
+	load("releases/Speak1980.pnl", SIZE, SIZE-1, 1);
 	check_panel("releases/Speak1980.pnl");
 	check_panel("releases/SpeakJapan.pnl");
 	check_panel("releases/DicteeMagique.pnl");
@@ -72,7 +74,7 @@ initial begin
 	clear = 1;
 	repeat (4) @(negedge io_clk);
 	if (enabled) $fatal(1, "firmware load retained wrong panel");
-	$display("PASS panel replacement, CRC, size, fallback, every pixel and key mask");
+	$display("PASS panel replacement, edited panels, size, signature, every pixel and key mask");
 	$finish;
 end
 endmodule

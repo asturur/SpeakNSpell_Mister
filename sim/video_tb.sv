@@ -8,12 +8,12 @@ reg [39:0] pressed = 40'b1 << 11;
 wire ce, hs, vs, hb, vb;
 wire [23:0] rgb;
 always #1 clk = ~clk;
-reg io_clk = 0, download = 0, wr = 0;
+reg io_clk = 0, download = 0, clear = 0, wr = 0;
 reg [26:0] addr;
 reg [7:0] data;
 always #2 io_clk = ~io_clk;
 vfd_video dut (
-	.io_clk(io_clk), .panel_download(download), .panel_clear(1'b0),
+	.io_clk(io_clk), .panel_download(download), .panel_clear(clear),
 	.io_wr(wr), .io_addr(addr), .io_data(data),
 	.clk(clk), .digits(digits), .eight_digits(eight_digits), .read_mode(read_mode),
 	.focus(focus), .pressed(pressed),
@@ -21,12 +21,11 @@ vfd_video dut (
 );
 
 // Fixed interaction coordinates, independent of regenerated artwork and header.
-// Check every grid and key before the three ROM stages.
+// Check every grid and key before the video pipeline.
 integer sx, sy;
 always @(posedge clk) if (dut.tick && dut.active) begin
 	sx = dut.h;
 	sy = dut.y;
-	if (dut.CAP_INSET != 2) $fatal(1,"key inset changed");
 	if (dut.glass !== (sx >= left && sx < 320-left && sy >= 33 && sy < 73))
 		$fatal(1,"VFD rectangle moved");
 	if (dut.glass && (dut.digit !== (sx-left)/pitch ||
@@ -35,7 +34,7 @@ always @(posedge clk) if (dut.tick && dut.active) begin
 	if (dut.keypad !== (sx >= 15 && sx < 305 && sy >= 99 && sy < 203))
 		$fatal(1,"keypad rectangle moved");
 	if (dut.keypad && (dut.key !== (sy-99)/26*10 + (sx-15)/29 ||
-	    dut.kx !== (sx-15)%29 || dut.ky !== (sy-99)%26))
+	    dut.kx !== (sx-15)%29))
 		$fatal(1,"key layout at %d,%d",sx,sy);
 end
 
@@ -63,7 +62,7 @@ task load_panel(input string filename);
 	end
 endtask
 
-task frame;
+task frame(input bit expect_panel);
 	integer x, y;
 	reg [15:0] seen;
 	begin
@@ -78,11 +77,15 @@ task frame;
 					$fatal(1,"timing at %d,%d",x,y);
 				if (^rgb === 1'bx || ((hb || vb) && rgb !== 0)) $fatal(1,"invalid pixel");
 				if (!hb && !vb) begin
+					if (capture == 0 && y == 0 && x == 0 && dut.panel_enabled !== expect_panel)
+						$fatal(1, "unexpected panel state at frame start");
+					if (!dut.panel_enabled && !(y >= 33 && y < 73) && rgb !== 0)
+						$fatal(1, "artwork visible without a panel at %d,%d", x, y);
 					// Sample the cap interiors without pinning a specific palette.
-					if (capture == 0 && y >= 106 && y <= 117 &&
+					if (capture == 0 && expect_panel && y >= 106 && y <= 117 &&
 					    x >= 52 && x <= 64 && rgb !== ~dut.base)
 						$fatal(1,"Via inversion");
-					if (capture == 0 && y == 131 && x == 54 &&
+					if (capture == 0 && expect_panel && y == 131 && x == 54 &&
 					    rgb !== ((dut.base >> 1) & 24'h7f7f7f))
 						$fatal(1,"B press shading");
 					if (capture == 0 && y == 132 && x == 25 && rgb !== dut.base)
@@ -90,33 +93,46 @@ task frame;
 					if (capture != 0) $fwrite(capture,"%c%c%c",rgb[23:16],rgb[15:8],rgb[7:0]);
 					if (pitch == 27 && y >= 33 && y < 73 && x >= 268 && x < 295 && dut.lit3)
 						$fatal(1,"Read tenth position lit");
-					if (x >= left && x < left+pitch && y >= 33 && y < 73 && dut.lit3 && dut.level3 >= 4)
+					if (x >= left && x < left+pitch && y >= 33 && y < 73 && dut.lit3 && dut.level3 >= 4) begin
+						if (rgb === 0) $fatal(1, "missing VFD pixel");
 						seen[dut.segments[stencil_base+(y-33)*30+x-left][3:0]] = 1;
+					end
 				end
 			end
 		if (capture == 0 && seen !== (pitch == 27 ? 16'h7fff : 16'hffff)) $fatal(1,"missing segments %h",seen);
 	end
 endtask
 
-// Changes during active video must wait for the next frame.
+// A completed upload must stay hidden until the next frame.
 initial begin
 	wait (dut.y == 1);
 	if (capture == 0) begin
+		load_panel("releases/Grillo.pnl");
+		if (dut.panel_enabled) $fatal(1, "Grillo panel appeared mid-frame");
+		wait (dut.y == 241);
+		wait (dut.y == 1);
 		eight_digits = 1;
 		digits = 0;
 		focus = 39;
 		pressed = 0;
+		wait (dut.y == 150);
 		load_panel("releases/Speak1978.pnl");
-		if (dut.external_panel) $fatal(1,"panel changed mid-frame");
+		if (dut.panel_enabled) $fatal(1, "1978 panel appeared mid-frame");
 		wait (dut.y == 241);
 		digits = {9{16'hffff}};
 		focus = 1;
 		pressed = 40'b1 << 11;
 		wait (dut.y == 1);
-		if (!dut.external_panel) $fatal(1,"no 1978 panel at next frame");
 		read_mode = 1;
 		eight_digits = 0;
+		wait (dut.y == 150);
 		load_panel("releases/SpeakNRead.pnl");
+		wait (dut.y == 241);
+		wait (dut.y == 150);
+		clear = 1;
+		repeat (4) @(negedge io_clk);
+		clear = 0;
+		if (dut.panel_enabled) $fatal(1, "firmware load retained panel");
 	end
 end
 
@@ -147,17 +163,19 @@ initial begin
 			while (!(dut.tick && dut.y == 0 && dut.h == 0)) @(negedge clk);
 		end
 	end
-	frame();
-	if (capture != 0) $fclose(capture);
-	else begin
+	if (capture != 0) begin
+		frame(1);
+		$fclose(capture);
+	end else begin
+		frame(0); // VFD only
+		frame(1); // Grillo
 		left = 40;
 		stencil_base = 1200;
-		frame();
+		frame(1); // 1978
 		left = 25;
 		pitch = 27;
 		stencil_base = 2400;
-		frame();
-		if (!dut.external_panel) $fatal(1,"no Read panel at next frame");
+		frame(1); // Read
 		$display("PASS 320x224 panels, 8/9/10 positions, Read stress marks and dark tenth cell, inverted cursor");
 	end
 	$finish;

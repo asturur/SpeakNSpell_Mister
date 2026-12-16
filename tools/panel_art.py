@@ -1,4 +1,4 @@
-"""Generate the MiSTer panel's indexed tiles and VFD stencil."""
+"""Generate the downloadable MiSTer panels, layout and VFD stencils."""
 
 import argparse
 import math
@@ -824,46 +824,21 @@ def panel_rom(model):
     return data + crc32(data).to_bytes(4, "little")
 
 
-def build():
-    draw("Grillo")
-    palette = sorted({c for line in canvas for c in line})
-    tiles, layout = {}, []
-    for y in range(0, HEIGHT, 4):
-        for x in range(0, WIDTH, 4):
-            tile = tuple(palette.index(c) for line in canvas[y : y + 4] for c in line[x : x + 4])
-            layout.append(tiles.setdefault(tile, len(tiles)))
-    assert len(tiles) <= 1024 and len(palette) <= 64
-    print(f"{len(tiles)} tiles, {len(palette)} colors")
-    # Fixed ROM depths leave room for edits without changing the RTL.
-    pixels = [index for tile in tiles for index in tile]
-    pixels.extend([0] * (16384 - len(pixels)))
-    palette.extend(["000000"] * (64 - len(palette)))
-    return {
-        "map": (3, layout),
-        "tiles": (2, pixels),
-        "palette": (6, [int(c, 16) for c in palette]),
-        "segments": (
-            2,
-            list(segment_stencil())
-            + list(segment_stencil(True))
-            + list(segment_stencil(reading=True)),
-        ),
-    }
+def segment_hex():
+    words = (
+        list(segment_stencil()) + list(segment_stencil(True)) + list(segment_stencil(reading=True))
+    )
+    return "".join(
+        " ".join(f"{word:02x}" for word in words[i : i + 16]) + "\n"
+        for i in range(0, len(words), 16)
+    )
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
-    files = {"layout.svh": rtl_header()}
-    for name, (width, words) in build().items():
-        files[name + ".hex"] = (
-            "".join(
-                f"{word:0{width}x}" + ("\n" if i % 16 == 15 else " ")
-                for i, word in enumerate(words)
-            ).rstrip()
-            + "\n"
-        )
+    files = {"layout.svh": rtl_header(), "segments.hex": segment_hex()}
     for filename, data in files.items():
         path = OUT / filename
         if args.check:

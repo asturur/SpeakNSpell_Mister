@@ -61,8 +61,9 @@ def main():
         elif args.english:
             command.append("+english")
             panel = panel or ROOT / "releases/Speak1980.pnl"
-        if panel:
-            command.append(f"+panel={panel.resolve()}")
+        else:
+            panel = panel or ROOT / "releases/Grillo.pnl"
+        command.append(f"+panel={panel.resolve()}")
         if args.pressed:
             command.append(f"+pressed={1 << args.focus:x}")
         if args.digits:

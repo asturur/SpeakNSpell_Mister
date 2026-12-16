@@ -4,6 +4,7 @@ module grillo (
 	input          clk,
 	input          reset,
 	input   [10:0] ps2_key,
+	input    [2:0] machine,
 	input          patent_filter,
 	input    [7:0] pad,
 	output   [5:0] focus,
@@ -12,7 +13,7 @@ module grillo (
 	input          wr,
 	input   [26:0] addr,
 	input    [7:0] data,
-	output [143:0] digits,
+	output reg [143:0] digits,
 	output signed [15:0] audio,
 	output         eight_digits, read_mode,
 	output reg     powered
@@ -28,7 +29,7 @@ wire ce_320k = phase == 61 || phase == 124;
 wire ce_160k = phase == 124;
 
 wire [15:0] r, o;
-wire [4:0] k, vss;
+wire [4:0] k;
 reg [7:0] ms_count;
 wire ms_tick = ce_160k && ms_count == 159;
 always @(posedge clk)
@@ -36,15 +37,30 @@ always @(posedge clk)
 	else if (ce_160k) ms_count <= ms_count + 1'b1;
 
 wire [39:0] pad_keys;
-wire math_mode, wake;
-wire busy, done, valid, firmware, tmc0281;
+wire wake;
 
-// Only a verified spelling or reading machine has a cartridge slot.
+// Machine order follows CONF_STR. OSD changes apply to the next BIN.
+localparam [2:0] GRILLO = 0, DICTEE = 1, SPELL = 2, READ_UNIT = 3, MATH = 4;
+reg [2:0] selected = GRILLO;
+reg downloading = 0;
+reg firmware = 0;
+always @(posedge clk) begin
+	downloading <= download;
+	if (download && !downloading) selected <= machine;
+	if (download && wr) firmware <= 1;
+end
+
+wire tmc0281 = selected == SPELL;
+wire math_mode = selected == MATH;
+assign eight_digits = tmc0281 || selected == DICTEE;
+assign read_mode = selected == READ_UNIT;
+wire two_banks = tmc0281 || read_mode || math_mode;
+
 wire load_cart = cart_download && firmware && !math_mode;
-wire restart = reset || download || load_cart;
+wire restart = reset || download || downloading || load_cart;
 grillo_pad navigator (
 	.math_mode(math_mode),
-	.clk(clk), .reset(restart || done),
+	.clk(clk), .reset(restart),
 	.ms_tick(ms_tick), .powered(powered),
 	.pad(pad), .focus(focus), .held(pad_keys)
 );
@@ -53,20 +69,17 @@ grillo_keyboard keyboard (
 	.math_mode(math_mode), .wake(wake),
 	.pad_keys(pad_keys), .pressed(pressed),
 	.clk(clk), .reset(reset), .ps2_key(ps2_key),
-	.rows(r[7:0]), .k(k), .vss(vss)
+	.rows(r[7:0]), .k(k)
 );
 
 wire m0, m1, serial, pdc;
 wire [3:0] rom_add, ctl, ctl_in;
-wire [15:0] cpu_r, cpu_o, test_r, test_o;
 wire run = firmware && powered && !restart;
-assign r = firmware ? cpu_r : test_r;
-assign o = firmware ? cpu_o : test_o;
 
 tms0270 cpu (
 	.clk(clk), .reset(!run), .ce(ce_320k),
 	.wr(download && wr && addr < 27'h5980), .addr(addr[14:0]), .data(data),
-	.k(k), .r(cpu_r), .o(cpu_o), .ctl(ctl), .pdc(pdc), .ctl_in(ctl_in)
+	.k(k), .r(r), .o(o), .ctl(ctl), .pdc(pdc), .ctl_in(ctl_in)
 );
 
 // The speech chip produces one sample every 80 speech clocks.
@@ -91,24 +104,15 @@ always @(posedge clk)
 assign audio = !run ? 16'sd0 : use_patent ? patent_pcm : pcm;
 
 grillo_vsm voice_memory (
-	.clk(clk), .reset(reset), .ce_160k(ce_160k),
+	.clk(clk), .reset(!run), .two_banks(two_banks),
 	.download(download), .cart_download(load_cart), .wr(wr), .addr(addr), .data(data),
-	.m0(m0), .m1(m1), .rom_add(rom_add), .serial(serial),
-	.busy(busy), .done(done), .valid(valid), .firmware(firmware), .tmc0281(tmc0281),
-	.eight_digits(eight_digits), .read_mode(read_mode), .math_mode(math_mode)
-);
-
-// Use the diagnostic while waiting for a verified firmware image.
-grillo_test diagnostic (
-	.clk(clk), .reset(reset || !powered || firmware), .ce(ce_320k),
-	.busy(busy), .done(done), .valid(valid),
-	.k(k), .vss(vss), .r(test_r), .o(test_o)
+	.m0(m0), .m1(m1), .rom_add(rom_add), .serial(serial)
 );
 
 // R13 falling edge disconnects power. The On key bypasses the matrix scan.
 reg last_r13;
 always @(posedge clk) begin
-	last_r13 <= r[13] && !busy && !done && !restart;
+	last_r13 <= run && r[13];
 	if (restart || wake) powered <= 1;
 	else if (last_r13 && !r[13]) powered <= 0;
 end
@@ -136,20 +140,21 @@ always @(posedge clk) begin
 	end
 end
 
-genvar i;
-generate
-	for (i = 0; i < 9; i = i + 1) begin : grid
-		reg [15:0] held, lit;
-		always @(posedge clk) begin
-			if (!run || refresh) lit <= 0;
-			else if (r[i]) lit <= lit | segments;
+// Grid zero (bits 15:0) is the leftmost character.
+localparam [143:0] LOAD_ROM = 144'h0000_1836_003f_20f3_0000_030f_00f7_003f_0038;
 
-			if (reset || !powered || done || load_cart) held <= 0;
-			else if (!firmware && r[i]) held <= segments;
-			else if (refresh) held <= filament ? lit : 0;
-		end
-		assign digits[16*i +: 16] = held;
-	end
-endgenerate
+reg [143:0] lit;
+integer i;
+always @(posedge clk) begin
+	if (!run || refresh) lit <= 0;
+	else for (i = 0; i < 9; i = i + 1)
+		if (r[i]) lit[16*i +: 16] <= lit[16*i +: 16] | segments;
+end
+
+always @(posedge clk) begin
+	if (!firmware) digits <= LOAD_ROM;
+	else if (!run) digits <= 0;
+	else if (refresh) digits <= filament ? lit : 144'd0;
+end
 
 endmodule
