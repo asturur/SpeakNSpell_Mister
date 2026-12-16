@@ -1,3 +1,5 @@
+// Author: Andrea Bogazzi
+
 // TI US 4,403,965, Figs. 5 and 10-11. One product enters the pipeline
 // every T period. Its result reaches the summer eight periods later.
 //

@@ -1,3 +1,5 @@
+// Author: Andrea Bogazzi
+
 // TI 4,403,965 Fig. 11. The two speaker drivers share seven magnitude
 // bits. A negative sample inverts Y10..Y4 before driving the other side.
 module tms51xx_dac (

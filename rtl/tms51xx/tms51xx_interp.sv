@@ -1,3 +1,5 @@
+// Author: Andrea Bogazzi
+
 // K10..K1 circulate twice per sample. Energy replaces K10 at T11.
 // A single signed interpolator serves energy, pitch and all ten taps.
 module tms51xx_interp (

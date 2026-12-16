@@ -1,3 +1,5 @@
+// Author: Andrea Bogazzi
+
 // TI US 4,403,965, Figs. 9d and 10a-c. Five radix-4 Booth rows.
 // Each enabled clock accepts one signed Q9 coefficient and a 14-bit
 // lattice value. Its product is available to the adder eight ticks later.

@@ -1,3 +1,5 @@
+// Author: Andrea Bogazzi
+
 module tms51xx_exc (
 	input              clk, reset, tick,
 	input        [4:0] t,

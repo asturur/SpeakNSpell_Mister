@@ -1,3 +1,5 @@
+// Author: Andrea Bogazzi
+
 // TMS6100, one-bit serial mode. One sequencer serves the ROMs on the
 // shared bus. The upper four address bits select a 16 KiB mask ROM.
 module tms6100 (

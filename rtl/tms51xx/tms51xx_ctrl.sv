@@ -1,3 +1,5 @@
+// Author: Andrea Bogazzi
+
 // PDC captures the CTL bus. The ROM accepts a command on a T boundary
 // and drives the returned bit during the following period.
 module tms51xx_ctrl (

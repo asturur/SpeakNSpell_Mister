@@ -1,3 +1,5 @@
+// Author: Andrea Bogazzi
+
 // TI 4,403,965 Figs. 5-8. Each parameter count starts at T17.
 // A reads the previous target, then replaces its code in IC0. B writes
 // the interpolated value. PC12 supplies the extra sample in each period.

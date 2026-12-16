@@ -1,3 +1,5 @@
+// Author: Andrea Bogazzi
+
 module speech_output_tb;
 reg clk = 0, reset = 1, tick = 0;
 always #1 clk = ~clk;

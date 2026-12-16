@@ -1,3 +1,5 @@
+// Author: Andrea Bogazzi
+
 // TI TMC0281 and CD2801. The board supplies a 640 kHz oscillator enable.
 // Four oscillator periods form a T slot, 20 slots form an 8 kHz sample.
 // Launch ROM commands on the rising edge and sample data on the falling edge.
