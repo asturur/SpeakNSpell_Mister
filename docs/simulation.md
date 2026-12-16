@@ -1,0 +1,91 @@
+# Simulation
+
+Run these commands from the repository root. The [installation guide](insstallation.md#supported-models) lists the MAME set names.
+
+## Tests without firmware
+
+```sh
+./sim/test.sh
+./sim/test_mixer.sh
+```
+
+Run `./sim/test.sh` with Python 3, Icarus Verilog and vvp. The tests cover packaging, the board, all 40 spelling and reading keys, all 28 Math keys, keyboard, power, panel data, video timing, speech commands, multiplier arithmetic, lattice history and serial ROM readback with synthetic data. They do not require Quartus, the MiSTer framework or original ROMs.
+
+Run `./sim/test_mixer.sh` with Verilator 5 and a C++20 compiler to compare the native and line-doubled MiSTer video against the panel pixels at neutral and extreme CRT offsets.
+
+## Firmware and MAME
+
+Run the firmware regression with Verilator 5, a C++20 compiler and your local archives. The second command compares the default filter with MAME 0.288 and records both filters for listening.
+
+```sh
+python3 sim/firmware.py
+python3 sim/firmware.py --mame ../mame/mame288 --wav roms/Grillo-RTL.wav \
+  --patent-wav roms/Grillo-Patent.wav --comparison-wav roms/Grillo-Filter-AB.wav
+for model in snspellua snspelluk snspell snspelljp snspellfr snread snmath snmatha; do
+  python3 sim/firmware.py --model "$model" --mame ../mame/mame288
+done
+```
+
+The test rejects a corrupted image, boots the correct one, presses Go, powers off with F2, wakes with the pad and resets. It checks the first exercise on Read and Math and enters B on spelling units. The test changes filters twice during playback and records both continuously. The comparison WAV plays five seconds of MAME-compatible RTL, half a second of silence and five seconds of TI patent RTL at the same gain. The MAME regression schedules Go, Départ or Via one video frame ahead in MAME to select the same word. It compares 64,000 signed samples on Read and Math and 49,000 on each spelling unit after matching the speaker gain. MAME marks speech imperfect on all nine sets, so agreement with it leaves physical speaker fidelity unverified.
+
+### Serial memory
+
+For the optional [TMS6100 comparison](../doc/CHIPS.md#serial-memory-comparison), run `python3 sim/compare_vsm.py`. It expects a local MAME source checkout at `../mame`, a C++17 compiler and `~/.mame/roms-local/snspellit.zip`. Override the locations with `--mame PATH` and `--rom ZIP`. It reads CD62190 from the archive and keeps extracted data and binaries in a temporary directory.
+
+## Rendering a frame
+
+Use Python 3 with Pillow, Icarus Verilog and vvp to capture a frame from the video RTL. The default inputs reproduce the Italian boot display. Key numbers run from 0 (Stop) to 39 (Controllo) in row order. Use `--digits` for nine four-digit hexadecimal masks, leftmost digit first.
+
+```sh
+python3 sim/render.py sim/grillo-fpga.png --scale 3
+python3 sim/render.py sim/speaknspell-1978-fpga.png --english --panel releases/Speak1978.pnl --scale 3
+python3 sim/render.py sim/speaknspell-fpga.png --english --scale 3
+python3 sim/render.py sim/speaknspell-japan-fpga.png --english --panel releases/SpeakJapan.pnl --scale 3
+python3 sim/render.py sim/dictee-magique-fpga.png --french --scale 3
+python3 sim/render.py sim/speaknread-fpga.png --read --scale 3
+python3 sim/render.py sim/speaknmath-fpga.png --math --scale 3
+python3 sim/render.py /tmp/grillo-b.png --focus 11 --pressed
+```
+
+The [artwork generator](../tools/panel_art.py) uses only the Python standard library. Run `python3 tools/panel_art.py` after editing it to refresh the [panel data](../rtl/panel/). The generated artwork is included in the project.
+
+## Loadable panel ROMs
+
+Use **Load panel** to try a different `.pnl` without restarting the game or changing the voice. Each file contains the artwork and the key outlines for selection and press feedback. Only one downloadable panel occupies FPGA memory. More panels take space only on the SD card.
+
+The [panel loader](../rtl/panel_rom.sv) receives a 71,880-byte file in MiSTer slot 3. It checks sequential addresses, size, signature, reserved bits and CRC before switching to the new artwork at a frame boundary. During a transfer or after a failed check it uses the built-in Italian [tile map](../rtl/panel/). Slot 1 is reserved for firmware and slot 2 for an expansion module.
+
+| Byte offset | Size | Data |
+| ---: | ---: | --- |
+| 0 | 4 | ASCII `SNP1` |
+| 4 | 192 | 64 RGB triples, 8 bits per channel |
+| 196 | 71,680 | 320 × 224 pixels in row order. Bits 0–5 index the palette, bit 6 marks the key face, bit 7 must be zero |
+| 71,876 | 4 | Little-endian CRC32 of all preceding bytes |
+
+The VFD, key selection and press feedback are live overlays. Each VFD cell uses the stencil for the selected display. Read uses 27 of the 30 columns per cell. A stencil pixel selects one bit of that digit's 16-bit mask and a glow intensity. Changing a letter only changes the mask. The renderer samples the model, digit masks and keyboard state at the start of each frame.
+
+[SpeakNSpell.sv](../SpeakNSpell.sv) sends RGB, sync, active video and pixel enable to the template's [sys_top](../sys/sys_top.v), which handles HDMI scaling and analog output. The default HDMI aspect ratio is 4:3.
+
+### Redrawing the panel
+
+Edit [panel_art.py](../tools/panel_art.py) for visual changes. Keep [panel_layout.py](../tools/panel_layout.py) fixed across redraws. It defines the stencil, key order and positions shared by the artwork and the generated [RTL constants](../rtl/panel/layout.svh). Pixel coordinates start at the upper left.
+
+| Area | Origin (x, y) | Size | Arrangement |
+| --- | --- | --- | --- |
+| English and French VFD | (40, 33) | 240 × 40 | Eight 30 × 40 cells, left to right |
+| Read VFD | (25, 33) | 270 × 40 | Ten 27 × 40 positions, rightmost unconnected |
+| Italian and Math VFD | (25, 33) | 270 × 40 | Nine 30 × 40 cells, left to right |
+| Keyboard | (15, 99) | 290 × 104 | Ten columns and four rows of 29 × 26 cells |
+| First key cap | (17, 101) | 25 × 22 | Two-pixel inset in each cell |
+
+Regenerate with `python3 tools/panel_art.py` and run `./sim/test.sh`. Copy the updated `.pnl` from `releases/` to MiSTer and use **Load panel** to see it. Only changes to the built-in startup art or display geometry require a new RBF. The [video test](../sim/video_tb.sv) independently checks the positions and cell sizes, so regenerating the assets cannot silently move the controls. Refresh the preview with the [render command](#rendering-a-frame).
+
+## Implementation
+
+- [Board wiring](../rtl/grillo.sv) connects the [TMS0270](../rtl/tms0270.sv), [keyboard](../rtl/grillo_keyboard.sv), power latch and [display](../rtl/vfd_video.sv). The eight-character displays leave grid R8 disconnected. Math uses columns 0, 2–5, 8 and 9 of the keyboard grid and scans On through R6. A 20 ms window accumulates the lit segments between filament pulses. Video is 320 × 224 at 60.01 Hz with optional line doubling.
+- [CD2801 / TMC0281](../rtl/rodimus/cd2801.sv) reads the [serial voice memory](../rtl/grillo_vsm.sv) and outputs signed 8 kHz mono samples to both MiSTer audio channels. The [chip notes](../doc/CHIPS.md) describe the decoder, licenses, packed image and remaining limitations.
+- The Quartus project uses [MiSTer-devel/Template_MiSTer at d6324f2](https://github.com/MiSTer-devel/Template_MiSTer/tree/d6324f239f43d3b357ddcd82326e10533e32af6e), with a 20 MHz board clock and a 40 MHz video clock from the same PLL.
+
+[Video output](../rtl/grillo_video.sv) uses `arcade_video` and [jtframe_resync](../rtl/jtframe_resync.v) from the local `jtpublicfork` checkout at `37013d049` (JTFRAME paths `target/mister/hdl/sys/arcade_video.v` and `hdl/video/jtframe_resync.v`). The template retains its own `screen_rotate`. The resync module defaults to 320-pixel timing, with a defined initial field. The mixer receives 24-bit RGB, separate blanking, gamma controls and the MiSTer forced scandoubler setting.
+
+The wiring, clock rates and ROM checksums follow the [MAME snspellit driver](https://github.com/mamedev/mame/blob/master/src/mame/ti/snspell.cpp) and [snmath display layout](https://github.com/mamedev/mame/blob/master/src/mame/layout/snmath.lay).

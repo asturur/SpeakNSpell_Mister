@@ -1,4 +1,4 @@
-// Exercise the actual bytes shipped with the MGL launchers across both clocks.
+// Load the release panels across the I/O and video clock domains.
 module panel_rom_tb;
 reg io_clk = 0, clk = 0, download = 0, clear = 0, wr = 0, frame_start = 0;
 reg [26:0] addr;
@@ -16,7 +16,7 @@ task load(input string path, input integer length, input integer corrupt);
 	integer fd, i;
 	begin
 		fd = $fopen(path, "rb");
-		if (!fd || $fread(bytes,fd) != SIZE) $fatal(1,"bad panel file %s",path);
+		if (!fd || $fread(bytes, fd) != SIZE) $fatal(1, "bad panel file %s", path);
 		$fclose(fd);
 		@(negedge io_clk);
 		download = 1;
@@ -33,27 +33,27 @@ task load(input string path, input integer length, input integer corrupt);
 		download = 0;
 		wr = 0;
 		repeat (4) @(negedge io_clk);
-		if (enabled) $fatal(1,"new panel visible before start of frame");
+		if (enabled) $fatal(1, "new panel visible before start of frame");
 		frame_start = 1;
 		@(negedge clk);
 		frame_start = 0;
 		if (enabled !== (length == SIZE && corrupt == -1))
-			$fatal(1,"validation length %d corruption %d",length,corrupt);
+			$fatal(1, "validation length %d corruption %d", length, corrupt);
 	end
 endtask
 
 task check_panel(input string path);
 	integer i, entry;
 	begin
-		load(path,SIZE,-1);
+		load(path, SIZE,-1);
 		for (i = 0; i <= 320*224; i = i+1) begin
 			pixel_addr = i % (320*224);
 			@(negedge clk);
-			if (cap !== bytes[196+pixel_addr][6]) $fatal(1,"key mask %d",i);
+			if (cap !== bytes[196+pixel_addr][6]) $fatal(1, "key mask %d", i);
 			if (i > 0) begin
 				entry = 4+3*bytes[196+i-1][5:0];
-				if (rgb !== {bytes[entry],bytes[entry+1],bytes[entry+2]})
-					$fatal(1,"panel colour %d",i-1);
+				if (rgb !== {bytes[entry], bytes[entry+1], bytes[entry+2]})
+					$fatal(1, "panel colour %d", i-1);
 			end
 		end
 	end
@@ -61,8 +61,8 @@ endtask
 
 initial begin
 	check_panel("releases/Speak1978.pnl");
-	load("releases/Speak1980.pnl",SIZE-1,-1);
-	load("releases/Speak1980.pnl",SIZE,196);
+	load("releases/Speak1980.pnl", SIZE-1,-1);
+	load("releases/Speak1980.pnl", SIZE, 196);
 	check_panel("releases/Speak1980.pnl");
 	check_panel("releases/SpeakJapan.pnl");
 	check_panel("releases/DicteeMagique.pnl");
@@ -71,7 +71,7 @@ initial begin
 	check_panel("releases/Grillo.pnl");
 	clear = 1;
 	repeat (4) @(negedge io_clk);
-	if (enabled) $fatal(1,"firmware load retained wrong panel");
+	if (enabled) $fatal(1, "firmware load retained wrong panel");
 	$display("PASS panel replacement, CRC, size, fallback, every pixel and key mask");
 	$finish;
 end

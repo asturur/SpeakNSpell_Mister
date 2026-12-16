@@ -1,5 +1,5 @@
 // ROM-free diagnostic. Scan R0..R8, show the selected Italian key name
-// or echo the last nine letters. This is separate from the machine wiring.
+// or echo the last nine letters.
 module grillo_test (
 	input         clk,
 	input         reset,
@@ -69,7 +69,7 @@ always @(posedge clk) begin
 	end
 end
 
-// Diagnostic font only. The real machine uses the CD2702 output PLA.
+// Firmware uses the controller output PLA instead of this diagnostic font.
 function automatic [15:0] glyph(input [7:0] c);
 	case (c)
 		"A": glyph = 16'h00f7;

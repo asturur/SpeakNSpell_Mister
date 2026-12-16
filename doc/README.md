@@ -1,6 +1,6 @@
 # Il Grillo Parlante reference library
 
-Start with the [Italian board](datamath/GrilloParlante.htm), the [controller pinout](datamath/TMC0270.htm) and the [chip reuse notes](CHIPS.md). The notes include ROM checksums, simulation commands and unresolved hardware questions.
+See the [installation](../docs/insstallation.md) and [simulation](../docs/simulation.md) guides. Start with the [Italian board](datamath/GrilloParlante.htm), the [controller pinout](datamath/TMC0270.htm) and the [chip reuse notes](CHIPS.md). The notes include ROM checksums, simulation commands and unresolved hardware questions.
 
 The third-party scans and museum pages live locally under `doc/` and are excluded from Git. The source links below also work from a fresh checkout. Page numbers refer to PDF pages, counting the cover as page 1.
 
@@ -11,7 +11,7 @@ The third-party scans and museum pages live locally under `doc/` and are exclude
 | [Grillo Parlante](datamath/GrilloParlante.htm) | CD2702 controller, CD2801 synthesizer and CD62190 speech memory | [Datamath](https://www.datamath.org/Speech/GrilloParlante.htm) |
 | [Board and enclosure photographs](datamath/JPEG_GrilloParlante.htm) | [PCB close-up](datamath/assets/Speech-Images-GrilloParlante_PCB.jpg) and Clementoni branding | [Datamath](https://www.datamath.org/Speech/JPEG_GrilloParlante.htm) |
 | [SuperModulo photographs](datamath/JPEG_GrilloParlante_Lib.htm) | Separate Italian expansion cartridge and board | [Datamath](https://www.datamath.org/Speech/JPEG_GrilloParlante_Lib.htm) |
-| [European operating instructions](manuals/SpeakSpell_EU.pdf#page=19) | **Italian on pages 19–23**. This earlier multilingual edition uses English key names. See the [Italian key mapping](../Readme.md#try-it) for the core. | [TI via Datamath](http://www.datamath.net/Manuals/SpeakSpell_EU.pdf) |
+| [European operating instructions](manuals/SpeakSpell_EU.pdf#page=19) | **Italian on pages 19–23**. This earlier multilingual edition uses English key names. See the [Italian key mapping](../docs/insstallation.md#keyboard) for the core. | [TI via Datamath](http://www.datamath.net/Manuals/SpeakSpell_EU.pdf) |
 | [European word modules](manuals/WordModules_EU.pdf#page=4) | Italian installation instructions on page 4 and multilingual activity descriptions | [TI via Datamath](http://www.datamath.net/Manuals/WordModules_EU.pdf) |
 
 ## Chip manuals and diagrams

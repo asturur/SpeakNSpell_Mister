@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: BSD-3-Clause
-// CD2702 controller. Behaviour based on MAME tms0270, tms0980 and
+// TMS0270 controller. Behaviour based on MAME tms0270, tms0980 and
 // tms1k_base (copyright holders hap and Wilbert Pol, BSD-3-Clause).
 // See doc/CHIPS.md for the image layout.
 module tms0270 (
@@ -27,10 +27,10 @@ reg [7:0] lo, mid;
 always @(posedge clk) if (wr) begin
 	if (!addr[0]) lo <= data;
 	if (addr[1:0] == 1) mid <= data;
-	if (addr[14:12] == 4 && addr[0]) rom[addr[11:1]] <= {lo[0],data};
-	if (addr[14:11] == 4'ha && addr[1:0] == 2) ipla[addr[10:2]] <= {data[5:0],mid,lo};
-	if (addr[14:8] == 7'h58 && addr[1:0] == 2) mpla[addr[7:2]] <= {data[5:0],mid,lo};
-	if (addr[14:7] == 8'hb2 && addr[0]) opla[addr[6:1]] <= {data,lo};
+	if (addr[14:12] == 4 && addr[0]) rom[addr[11:1]] <= {lo[0], data};
+	if (addr[14:11] == 4'ha && addr[1:0] == 2) ipla[addr[10:2]] <= {data[5:0], mid, lo};
+	if (addr[14:8] == 7'h58 && addr[1:0] == 2) mpla[addr[7:2]] <= {data[5:0], mid, lo};
+	if (addr[14:7] == 8'hb2 && addr[0]) opla[addr[6:1]] <= {data, lo};
 end
 
 reg [3:0] a, x, y, pa, pb, o_low;
@@ -42,14 +42,14 @@ reg [8:0] op;
 reg [21:0] ip, micro;
 wire direct = ip[6] && (!op[8] || bl);
 wire [21:0] m = direct || |op[8:6] ? micro : 22'b0;
-wire [3:0] c4 = {op[0],op[1],op[2],op[3]};
+wire [3:0] c4 = {op[0], op[1], op[2], op[3]};
 wire fb = pc == 63 ? 1'b1 : pc == 127 ? 1'b0 : pc[6] == pc[5];
-wire [6:0] next_pc = {pc[5:0],fb};
+wire [6:0] next_pc = {pc[5:0], fb};
 
 // The cascaded reads settle within three system clocks. Commit one
 // instruction every six CPU ticks, including branch and return effects.
 always @(posedge clk) begin
-	op <= rom[{pa,pc}];
+	op <= rom[{pa, pc}];
 	ip <= ipla[op];
 	micro <= mpla[direct ? op[5:0] : ip[5:0]];
 	if (!r[12]) o <= opla[o_index];
@@ -59,7 +59,7 @@ end
 reg [3:0] ram [0:127];
 reg [3:0] dam [0:15];
 wire [3:0] d = dam[y];
-wire [3:0] mem = x[3] ? d : ram[{x[2:0],y}];
+wire [3:0] mem = x[3] ? d : ram[{x[2:0], y}];
 wire [3:0] pins = r[12] ? (r[11] ? a : ctl_in) : (k[4] ? 4'hf : k[3:0]);
 wire [3:0] ck = op[8:3] == 6'h01 ? pins :
                 !op[8] && op[6:3] == 4'h4 ? ~(4'b1 << c4[3:2]) :
@@ -71,7 +71,7 @@ wire [3:0] p = ({4{m[0]}} & ~d) | ({4{m[1]}} & d) | ({4{m[6]}} & ck) |
 wire [3:0] n = ({4{m[9]}} & a) | ({4{m[10]}} & ~a) | ({4{m[11]}} & mem) |
                {4{m[12]}} | ({4{m[13]}} & ck);
 wire cin = m[18] || (m[16] && eac);
-wire [4:0] sum = {1'b0,p} + {1'b0,n} + {4'd0,cin};
+wire [4:0] sum = {1'b0, p} + {1'b0, n} + {4'd0, cin};
 wire next_eac = m[5] ? carry || (add && sum[4]) : eac;
 wire store_a = m[19] || (m[17] && next_eac == add);
 wire [3:0] value = store_a ? a : m[4] ? ck : mem;
@@ -88,19 +88,31 @@ always @(posedge clk) begin
 		clear_addr <= clear_addr + 1'b1;
 	end else if (execute && (store_a || m[4] || ip[16] || ip[10])) begin
 		if (x[3] || ip[12]) dam[y] <= result;
-		else ram[{x[2:0],y}] <= result;
+		else ram[{x[2:0], y}] <= result;
 	end
 end
 
 always @(posedge clk) begin
 	if (reset) begin
 		phase <= 0;
-		pc <= 0; sr <= 0; pa <= 15; pb <= 15;
-		a <= 0; x <= 0; y <= 0;
-		status <= 1; call_latch <= 0; add <= 0; bl <= 0;
-		carry <= 0; eac <= 0;
-		r <= 0; o_index <= 0; o_low <= 0;
-		ctl <= 0; pdc <= 0;
+		pc <= 0;
+		sr <= 0;
+		pa <= 15;
+		pb <= 15;
+		a <= 0;
+		x <= 0;
+		y <= 0;
+		status <= 1;
+		call_latch <= 0;
+		add <= 0;
+		bl <= 0;
+		carry <= 0;
+		eac <= 0;
+		r <= 0;
+		o_index <= 0;
+		o_low <= 0;
+		ctl <= 0;
+		pdc <= 0;
 	end else begin
 		// Hold CTL and PDC while the shared pins drive the display.
 		if (r[12]) begin
@@ -142,7 +154,7 @@ always @(posedge clk) begin
 			if (m[20]) r[y] <= 0;
 			if (ip[17]) begin // TDO
 				if (status) o_low <= a;
-				else o_index <= {a[1:0],o_low};
+				else o_index <= {a[1:0], o_low};
 			end
 		end
 	end

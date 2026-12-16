@@ -287,7 +287,7 @@ localparam S_IDLE = 4'd0, S_START = 4'd1, S_BIT = 4'd2, S_BITWAIT = 4'd3, S_PARS
 reg  [3:0] st;
 reg        sample_pend, cmd_pend, pdc_d;
 reg  [3:0] field, nbits;
-reg  [4:0] acc;
+reg  [3:0] acc;
 reg        rep;
 reg  [3:0] wait_cnt;
 reg        bit_for_cmd;
@@ -314,7 +314,8 @@ cd2801_lattice lattice (
 
 assign busy = (st != S_IDLE) | sample_pend | cmd_pend;
 
-wire [3:0] kpc = PC - 4'd2;
+// Only interpolation slots 2..11 address the ten reflection coefficients.
+wire [3:0] kpc = (PC >= 2 && PC <= 11) ? PC - 4'd2 : 4'd0;
 
 wire        [4:0]  k_idx   = new_k[kpc];
 wire signed [9:0]  tgt_k   = k_tab(kpc, k_idx);
@@ -430,7 +431,7 @@ always_ff @(posedge clk) begin
             if (!discard_bit) ctl_buffer <= {data_bit, ctl_buffer[3:1]};
             st <= S_CMD_WAIT;
         end else begin
-            acc <= {acc[3:0], data_bit};
+            acc <= {acc[2:0], data_bit};
             if (nbits != 4'd1) begin
                 nbits <= nbits - 4'd1;
                 st <= S_BIT;

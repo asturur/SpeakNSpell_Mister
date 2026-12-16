@@ -1,4 +1,4 @@
-// Screen order is the ten function keys followed by three alphabet rows.
+// The focus index is row * 10 + column on every panel.
 // MiSTer sends Right, Left, Down, Up, then the four mapped actions.
 module grillo_pad #(
 	parameter integer DELAY_MS = 350,
@@ -14,7 +14,7 @@ module grillo_pad #(
 );
 reg [1:0] row;
 reg [3:0] col;
-assign focus = row * 6'd10 + {2'd0,col};
+assign focus = row * 6'd10 + {2'd0, col};
 
 reg [8:0] timer;
 reg [3:0] last_dir;
@@ -24,8 +24,7 @@ wire action = |pad[7:4];
 wire moved = dir != last_dir;
 wire step = moved || (ms_tick && timer == 1);
 
-// Keep the selected key stable for the whole press. Releasing Stop
-// must not press Scrivi just because the cursor moved at power-off.
+// Disarm across power-off so holding Off cannot trigger On when focus moves.
 always @(posedge clk) begin
 	last_dir <= dir;
 	if (reset || !powered) begin
@@ -57,7 +56,8 @@ always @(posedge clk) begin
 	else if (!action) armed <= 1;
 end
 
-wire [5:0] key = pad[4] ? focus : pad[5] ? (math_mode ? 6'd30 : 6'd38) :
-                 pad[6] ? 6'd39 : (math_mode ? 6'd29 : 6'd1);
+wire [5:0] erase_key = math_mode ? 6'd30 : 6'd38;
+wire [5:0] go_key = math_mode ? 6'd29 : 6'd1;
+wire [5:0] key = pad[4] ? focus : pad[5] ? erase_key : pad[6] ? 6'd39 : go_key;
 assign held = armed && action && (powered || key == 9) ? (40'b1 << key) : 40'b0;
 endmodule

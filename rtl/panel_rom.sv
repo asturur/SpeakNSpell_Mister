@@ -33,7 +33,7 @@ always @(posedge io_clk) begin
 	if (download || clear) valid <= 0;
 	else if (loading) begin
 		// CRC includes its little-endian trailer, giving a fixed residue.
-		valid <= !bad && {10'b0,count} == FILE_SIZE &&
+		valid <= !bad && {10'b0, count} == FILE_SIZE &&
 		         magic == 32'h534e5031 && ~crc == 32'h2144df1c;
 	end
 	if (!download) begin
@@ -43,14 +43,14 @@ always @(posedge io_clk) begin
 		channel <= 0;
 		entry <= 0;
 	end else if (wr) begin
-		if (addr != {10'b0,count} || addr >= FILE_SIZE) bad <= 1;
+		if (addr != {10'b0, count} || addr >= FILE_SIZE) bad <= 1;
 		count <= count + 1'b1;
-		crc <= crc_byte(crc,data);
-		if (addr < 4) magic <= {magic[23:0],data};
+		crc <= crc_byte(crc, data);
+		if (addr < 4) magic <= {magic[23:0], data};
 		else if (addr < PIXELS) begin
-			pair <= {pair[7:0],data};
+			pair <= {pair[7:0], data};
 			if (channel == 2) begin
-				palette[entry] <= {pair,data};
+				palette[entry] <= {pair, data};
 				entry <= entry + 1'b1;
 				channel <= 0;
 			end else channel <= channel + 1'b1;

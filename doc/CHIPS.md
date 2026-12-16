@@ -20,7 +20,7 @@
 
 The original Mega99 implementation incremented its visible address during prefetch. A partial reload after one bit at 0x000F could therefore access 0x0010 instead of 0x0000. The local version advances after eight data bits or between the two bytes of a branch pointer. The dummy transfer leaves the loaded address intact. All 12 cases match MAME's command model.
 
-This tests transactions only. The [TI manual](manuals/TMS6100.pdf#page=2) describes complete address loads. Partial loads, command edge timing and chip selection still need physical verification. SuperModulo would require mapping the cartridge window at `8000–BFFF` separately. The [TI-99/4A MiSTer VHDL alternative](https://github.com/MiSTer-devel/TI-99_4A_MiSTer/blob/b25e6f40c48671580ca09eb54502f10496136bec/fpga/src/tms6100.vhd) has external memory, two-chip addressing and MSB-first output.
+This tests transactions only. The [TI manual](manuals/TMS6100.pdf#page=2) describes complete address loads. Partial loads, command edge timing and chip selection still need physical verification. Slot 2 maps the cartridge window at `8000–BFFF`. Physical SuperModulo compatibility is unverified. The [TI-99/4A MiSTer VHDL alternative](https://github.com/MiSTer-devel/TI-99_4A_MiSTer/blob/b25e6f40c48671580ca09eb54502f10496136bec/fpga/src/tms6100.vhd) has external memory, two-chip addressing and MSB-first output.
 
 ## CD2801 speech
 
@@ -91,7 +91,7 @@ The family page gives 350 kHz as typical. Keep the 320 kHz CPU enable for compar
 
 ### MiSTer image
 
-[The packer](../tools/pack_rom.py) selects parts by CRC32 across both archives. The parent archive has the required output PLA under a different name. The instruction and output tables use first-column bit zero. The microinstruction table reverses its input lines and inverts active-low outputs with mask `43fc3`.
+[The packer](../tools/pack_rom.py) selects parts by CRC32 across the set and its parent. The table shows the Italian image. The parent archive has the required output PLA under a different name. The instruction and output tables use first-column bit zero. The microinstruction table reverses its input lines and inverts active-low outputs with mask `43fc3`.
 
 | Offset | Content | Encoding |
 | --- | --- | --- |
@@ -100,10 +100,11 @@ The family page gives 350 kHz as typical. Keep the 320 kHz CPU enable for compar
 | 5000 | Instruction decode | 512 little-endian 22-bit words in 32 bits |
 | 5800 | Microinstructions | 64 little-endian 22-bit words in 32 bits |
 | 5900 | Output decode | 64 little-endian 16-bit words |
+| 5980 | Second voice bank on two-ROM models | 16,384 bytes, mapped at 0x4000 on the serial bus |
 
-[The controller](../rtl/tms0270.sv) commits one instruction per six CPU enables. It uses synchronous reads for program and PLA lookup, a seven-bit feedback counter, a single return level, 128 RAM nibbles and 16 mirrored DAM nibbles. R12 switches between display and speech. R11 controls CTL direction and R10 supplies PDC. Instruction behavior follows the BSD-3-Clause MAME TMS0270, TMS0980 and TMS1K base models by hap and Wilbert Pol. The internal six phases are simplified. Testing has focused on CD2702 firmware rather than other family members.
+[The controller](../rtl/tms0270.sv) commits one instruction per six CPU enables. It uses synchronous reads for program and PLA lookup, a seven-bit feedback counter, a single return level, 128 RAM nibbles and 16 mirrored DAM nibbles. R12 switches between display and speech. R11 controls CTL direction and R10 supplies PDC. Instruction behavior follows the BSD-3-Clause MAME TMS0270, TMS0980 and TMS1K base models by hap and Wilbert Pol. The internal six phases are simplified. The [firmware tests](../docs/simulation.md#firmware-and-mame) cover all nine supported sets.
 
-### Synthesis check
+### Historical synthesis estimates for the Italian core
 
 Yosys 0.71 mapped the board and video modules separately with `synth_intel_alm -family cyclonev`. The board includes the pad controller and both speech filters.
 

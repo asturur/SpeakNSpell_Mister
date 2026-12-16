@@ -37,11 +37,15 @@ always @(posedge clk)
 
 wire [39:0] pad_keys;
 wire math_mode, wake;
-// Select Go on verification, when the keyboard type first becomes known.
-wire busy, done, valid, firmware, english;
+wire busy, done, valid, firmware, tmc0281;
+
+// Only a verified spelling or reading machine has a cartridge slot.
+wire load_cart = cart_download && firmware && !math_mode;
+wire restart = reset || download || load_cart;
 grillo_pad navigator (
 	.math_mode(math_mode),
-	.clk(clk), .reset(reset || download || cart_download || done), .ms_tick(ms_tick), .powered(powered),
+	.clk(clk), .reset(restart || done),
+	.ms_tick(ms_tick), .powered(powered),
 	.pad(pad), .focus(focus), .held(pad_keys)
 );
 
@@ -55,7 +59,7 @@ grillo_keyboard keyboard (
 wire m0, m1, serial, pdc;
 wire [3:0] rom_add, ctl, ctl_in;
 wire [15:0] cpu_r, cpu_o, test_r, test_o;
-wire run = firmware && powered && !reset && !download && !cart_download;
+wire run = firmware && powered && !restart;
 assign r = firmware ? cpu_r : test_r;
 assign o = firmware ? cpu_o : test_o;
 
@@ -65,7 +69,7 @@ tms0270 cpu (
 	.k(k), .r(cpu_r), .o(cpu_o), .ctl(ctl), .pdc(pdc), .ctl_in(ctl_in)
 );
 
-// CD2801 produces one sample every 80 speech clocks.
+// The speech chip produces one sample every 80 speech clocks.
 reg [6:0] divider;
 wire ce_sample = ce_640k && divider == 79;
 always @(posedge clk)
@@ -74,7 +78,7 @@ always @(posedge clk)
 
 wire signed [15:0] pcm, patent_pcm;
 cd2801 speech (
-	.tmc0281(english),
+	.tmc0281(tmc0281),
 	.clk(clk), .reset(!run), .ce_sample(ce_sample),
 	.ctl(ctl), .pdc(pdc), .ctl_out(ctl_in),
 	.m0(m0), .m1(m1), .rom_add(rom_add), .data_bit(serial),
@@ -88,9 +92,9 @@ assign audio = !run ? 16'sd0 : use_patent ? patent_pcm : pcm;
 
 grillo_vsm voice_memory (
 	.clk(clk), .reset(reset), .ce_160k(ce_160k),
-	.download(download), .cart_download(cart_download), .wr(wr), .addr(addr), .data(data),
+	.download(download), .cart_download(load_cart), .wr(wr), .addr(addr), .data(data),
 	.m0(m0), .m1(m1), .rom_add(rom_add), .serial(serial),
-	.busy(busy), .done(done), .valid(valid), .firmware(firmware), .english(english),
+	.busy(busy), .done(done), .valid(valid), .firmware(firmware), .tmc0281(tmc0281),
 	.eight_digits(eight_digits), .read_mode(read_mode), .math_mode(math_mode)
 );
 
@@ -101,21 +105,22 @@ grillo_test diagnostic (
 	.k(k), .vss(vss), .r(test_r), .o(test_o)
 );
 
-// R13 falling edge disconnects power. Scrivi is wired to wake the unit.
+// R13 falling edge disconnects power. The On key bypasses the matrix scan.
 reg last_r13;
 always @(posedge clk) begin
-	last_r13 <= r[13] && !busy && !done && !reset;
-	if (reset || wake || download || cart_download) powered <= 1;
+	last_r13 <= r[13] && !busy && !done && !restart;
+	if (restart || wake) powered <= 1;
 	else if (last_r13 && !r[13]) powered <= 0;
 end
 
 // Route O pins to the 14 bars, decimal point and comma tail. Retain the
 // last pattern strobed into each grid between passes of the scanner.
 wire [15:0] segments = math_mode ?
-    {o[12],o[0],o[10],o[7],o[8],o[9],o[11],o[6],
-     o[3],o[14],o[4],o[13],o[1],o[2],o[5],o[15]} :
-    {o[12],o[15],o[10],o[7],o[8],o[9],o[11],o[6],
-                         o[13],o[3],o[14],o[0],o[1],o[2],o[4],o[5]};
+    {o[12], o[0], o[10], o[7], o[8], o[9], o[11], o[6],
+     o[3], o[14], o[4], o[13], o[1], o[2], o[5], o[15]} :
+    {o[12], o[15], o[10], o[7], o[8], o[9], o[11], o[6],
+     o[13], o[3], o[14], o[0], o[1], o[2], o[4], o[5]};
+
 // Firmware alternates filament pulses with grid strobes. Accumulate a
 // 20 ms exposure (160 audio ticks) so a brief low R15 doesn't blank it.
 reg [7:0] exposure;
@@ -139,7 +144,7 @@ generate
 			if (!run || refresh) lit <= 0;
 			else if (r[i]) lit <= lit | segments;
 
-			if (reset || !powered || done || cart_download) held <= 0;
+			if (reset || !powered || done || load_cart) held <= 0;
 			else if (!firmware && r[i]) held <= segments;
 			else if (refresh) held <= filament ? lit : 0;
 		end
