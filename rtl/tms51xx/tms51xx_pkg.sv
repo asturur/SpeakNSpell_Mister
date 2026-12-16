@@ -158,7 +158,8 @@ function automatic signed [9:0] k_tab(input logic tmc0281, input [3:0] k, input 
         4: k_tab = 187;   5: k_tab = 269;   6: k_tab = 336;   default: k_tab = 387;
        endcase
     8: case (i[2:0])
-        0: k_tab = -249;  1: k_tab = -183;  2: k_tab = -110;   3: k_tab = -32;
+        // TI US 4,403,965 Table III, code 03 gives K9 = 3ED.
+        0: k_tab = -249;  1: k_tab = -183;  2: k_tab = -110;   3: k_tab = -19;
         4: k_tab = 48;    5: k_tab = 126;   6: k_tab = 198;   default: k_tab = 261;
        endcase
     default: case (i[2:0])

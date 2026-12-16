@@ -37,17 +37,17 @@ The board supplies 640 kHz enables. Four enables form a 6.25 µs T period. Twent
 
 ### Evidence for the speech model
 
-The [TI TMS5100 manual, PDF pages 4–5](manuals/TMS5100-data-manual.pdf#page=4) provides a family-level check. At normal speed one 25 ms frame contains 200 samples at 8 kHz, split into eight 25-sample interpolation periods. A full voiced frame takes 49 bits, an unvoiced frame 28, a repeat 10 and silence or stop 4. The example “HELP” bitstream is useful for testing the parser separately from the Italian firmware. The manual describes an eight-bit speaker DAC.
+The [TI TMS5100 manual, PDF pages 4–5](manuals/TMS5100-data-manual.pdf#page=4) provides a family-level check. At normal speed one 25 ms frame contains 200 samples at 8 kHz, split into eight 25-sample interpolation periods. A full voiced frame takes 49 bits, an unvoiced frame 28, a repeat 10 and silence or stop 4. The [chip bus test](../sim/speech_bus_tb.sv) drives the manual’s readback and talk sequences through both chips. It reconstructs “HELP” from [TI Table V](patents/US4189779A.pdf#page=73) using the serial order in section 2.1. The ten-bit frames in the printed example put pitch before repeat. The test sends repeat first, checks the bit count after each frame and expects 538 bits over 25 frames, or 5,000 active samples. The manual describes an eight-bit speaker DAC.
 
 [US 4,403,965, Tables III and V](patents/US4403965A.pdf#page=72) give independent checks on the CD2801 lookup functions in [tms51xx_pkg.sv](../rtl/tms51xx/tms51xx_pkg.sv). Comparing the printed hexadecimal values with the RTL gave these results.
 
 | Values compared | Matches | Notes |
 | --- | ---: | --- |
 | Energy and pitch | 48/48 | 16 energy and 32 pitch entries |
-| Reflection coefficients | 167/168 | K9 at index 3 is printed as 0x3ED (−19). The core uses 0x3E0 (−32), the correction documented in [MAME’s CD2801 notes](https://sources.debian.org/src/mame/0.289%2Bdfsg1-1/src/devices/sound/tms5110r.hxx). |
+| Reflection coefficients | 168/168 | K9 at index 3 follows the printed 0x3ED (−19), also found in [TI’s arithmetic learning aid patent](https://patents.google.com/patent/US4946391A/en). [MAME’s CD2801 notes](https://sources.debian.org/src/mame/0.289%2Bdfsg1-1/src/devices/sound/tms5110r.hxx) report 0x3E0 (−32) for the silicon. This choice targets the published table. |
 | Chirp | 41/41 | Compared addresses 0 through 40 against the function column. The stored ROM column is complemented. |
 
-The manual specifies field widths and timing. It does not list every coefficient. Evaluating the five RTL lookup functions for each chip against MAME’s `T0280B_0281A_coeff` and `T0280F_2801A_coeff` gave 275 matches per chip (16 energy, 32 pitch, 168 reflection, 51 chirp and eight shift values). The shifts agree with [TI Table I](patents/US4403965A.pdf#page=71). The 41 printed TMC0281 chirp entries match [TI Table VIII](patents/US4189779A.pdf#page=74). That earlier patent also has coefficient discrepancies. For example, Table VI prints K1(0) as 0x208 where the RTL and MAME use 0x20B.
+The manual specifies field widths and timing. It does not list every coefficient. The shifts agree with [TI Table I](patents/US4403965A.pdf#page=71). The 41 printed TMC0281 chirp entries match [TI Table VIII](patents/US4189779A.pdf#page=74). That earlier patent also has coefficient discrepancies. For example, Table VI prints K1(0) as 0x208 where the RTL and MAME use 0x20B.
 
 [US 4,189,779, PDF page 64](patents/US4189779A.pdf#page=64) describes the pitch and energy latches that inhibit interpolation and gate 237 that requests zeroing K5–K10 during unvoiced frames. The [speech probe](../sim/speech_probe.sv) checks that K5–K10 clear after voiced → silence → unvoiced frames. [MAME’s notes](https://sources.debian.org/src/mame/0.289%2Bdfsg1-1/src/devices/sound/tms5110r.hxx) distinguish early and late CD2801 behavior. The [available images](README.md#speech-silicon) do not establish which behavior the Italian board has.
 

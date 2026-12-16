@@ -15,6 +15,8 @@ tms51xx_dac dac (.clk(clk), .reset(reset), .strobe(tick), .y(y), .sample(sample)
 
 integer i, level, magnitude, expected;
 initial begin
+	// TI US 4,403,965, Table III, code 03 (ten-bit two's complement).
+	if (tms51xx_pkg::k_tab(0, 8, 3) !== 10'h3ed) $fatal(1,"CD2801 K9");
 	repeat (3) @(negedge clk);
 	reset = 0;
 	t = 12;
