@@ -21,12 +21,17 @@ MACHINES = {
     "snspellit": "Grillo",
     "snspellfr": "Dictee Magique",
     "snspell": "Speak n Spell",
+    "snspellp": "Speak n Spell",
     "snspellua": "Speak n Spell",
+    "snspellub": "Spell US 1981",
     "snspelluk": "Speak n Spell",
+    "snspelluka": "Spell UK 1981",
     "snspelljp": "Speak n Spell",
+    "snspellsp": "Speak n Spell ES",
     "snread": "Speak n Read",
     "snmath": "Speak n Math",
     "snmatha": "Speak n Math",
+    "snmathp": "Speak n Math",
 }
 
 

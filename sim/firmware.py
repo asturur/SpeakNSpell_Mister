@@ -6,9 +6,11 @@ import os
 import struct
 import subprocess
 import sys
+import tarfile
 import tempfile
 import wave
 from pathlib import Path
+from zipfile import BadZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -87,23 +89,12 @@ end)
 
 
 def main():
+    sys.path.insert(0, str(ROOT))
+    from tools import pack_rom, prepare_sd
+
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--model",
-        default="snspellit",
-        choices=(
-            "snread",
-            "snmath",
-            "snmatha",
-            "snspellit",
-            "snspell",
-            "snspellua",
-            "snspelluk",
-            "snspelljp",
-            "snspellfr",
-        ),
-    )
-    parser.add_argument("--rompath", type=Path, default=Path.home() / ".mame/roms-local")
+    parser.add_argument("--model", default="snspellit", choices=pack_rom.MODELS)
+    parser.add_argument("--rompath", type=Path, default=pack_rom.ROMPATH)
     parser.add_argument("--mame", type=Path, help="compare RTL audio with MAME 0.288")
     parser.add_argument("--wav", type=Path, help="save the TMS51xx output")
     parser.add_argument("--trace", action="store_true")
@@ -115,20 +106,18 @@ def main():
     ]
     with tempfile.TemporaryDirectory() as temp:
         work = Path(temp)
-        image = work / "firmware.bin"
-        subprocess.run(
-            [
-                sys.executable,
-                ROOT / "tools/pack_rom.py",
-                "--rompath",
-                args.rompath,
-                "--model",
-                args.model,
-                "-o",
-                image,
-            ],
-            check=True,
-        )
+        # Exercise the machine selection used by the actual MGL and OSD.
+        filename = pack_rom.MODELS[args.model].filename
+        launcher, panel = prepare_sd.read_launchers(ROOT / "releases")[filename]
+        top = (ROOT / "SpeakNSpell.sv").read_text()
+        options = top.split("O[14:12],Machine,")[1].split(";")[0].split(",")
+        machine = options.index(prepare_sd.MACHINES[args.model])
+        print(f"{launcher.name} selects machine {machine}, {filename}, {panel.name}", flush=True)
+        image = work / filename
+        try:
+            image.write_bytes(pack_rom.build(args.rompath, args.model))
+        except (ValueError, OSError, BadZipFile, tarfile.TarError) as exc:
+            parser.error(str(exc))
         subprocess.run(
             [
                 "verilator",
@@ -153,15 +142,11 @@ def main():
         recording = work / "audio.pcm"
         command = [
             work / "obj/Vfirmware_tb",
+            f"+model={args.model}",
+            f"+machine={machine}",
             f"+image={image}",
             f"+pcm={recording}",
         ]
-        if args.model in ("snread", "snmath", "snmatha"):
-            command.append("+" + args.model)
-        elif args.model == "snspellfr":
-            command.append("+french")
-        elif args.model != "snspellit":
-            command.append("+english")
         if args.trace:
             command.append("+trace")
         subprocess.run(command, cwd=work, check=True)

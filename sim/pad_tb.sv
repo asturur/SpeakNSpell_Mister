@@ -1,5 +1,5 @@
 module pad_tb;
-reg math_mode = 0;
+reg math_mode = 0, spanish = 0;
 wire wake;
 reg clk = 0, reset = 1, powered = 1;
 reg [7:0] pad = 0, rows = 0;
@@ -9,12 +9,12 @@ wire [39:0] held, pressed;
 wire [4:0] k;
 always #1 clk = ~clk;
 grillo_pad #(.DELAY_MS(4), .REPEAT_MS(2)) navigator (
-	.math_mode(math_mode),
+	.math_mode(math_mode), .spanish(spanish),
 	.clk(clk), .reset(reset), .ms_tick(1'b1), .powered(powered),
 	.pad(pad), .focus(focus), .held(held)
 );
 grillo_keyboard keyboard (
-	.math_mode(math_mode), .wake(wake),
+	.math_mode(math_mode), .spanish(spanish), .wake(wake),
 	.clk(clk), .reset(reset), .ps2_key(ps2), .rows(rows),
 	.pad_keys(held), .pressed(pressed), .k(k)
 );
@@ -50,7 +50,31 @@ task check_math(input bit keyboard_input);
 		end
 	end
 endtask
-reg [4:0] expected;
+// PS/2 scan codes in Spanish panel order, starting at the low end.
+localparam [359:0] SPANISH_CODES = {
+	9'h05a, 9'h01a, 9'h035, 9'h022, 9'h02a, 9'h03c, 9'h02c, 9'h01b, 9'h04a, 9'h02d,
+	9'h015, 9'h04d, 9'h044, 9'h04c, 9'h031, 9'h03a, 9'h049, 9'h04b, 9'h042, 9'h03b,
+	9'h043, 9'h033, 9'h034, 9'h02b, 9'h024, 9'h023, 9'h041, 9'h021, 9'h032, 9'h01c,
+	9'h005, 9'h006, 9'h03d, 9'h036, 9'h02e, 9'h025, 9'h066, 9'h01e, 9'h016, 9'h052
+};
+task check_spelling(input integer index);
+	reg [4:0] expected;
+	begin
+		// First five keys on R7, next five on Vss, other three rows on R0..R5.
+		scan_row = index < 5 ? 7 : index < 10 ? -1 : (index-10)/5;
+		expected = 5'b1 << (index%5);
+		rows = 0;
+		@(negedge clk);
+		if (k !== (scan_row == -1 ? expected : 0)) $fatal(1,"Vss %d",index);
+		for (r = 0; r < 8; r = r+1) begin
+			rows = 1 << r;
+			@(negedge clk);
+			if (k !== (scan_row == -1 || scan_row == r ? expected : 0))
+				$fatal(1,"matrix key %d, row %d",index,r);
+		end
+	end
+endtask
+
 initial begin
 	drive(0);
 	reset = 0;
@@ -61,18 +85,7 @@ initial begin
 		if (focus !== i[5:0]) $fatal(1,"cursor %d instead of %d",focus,i);
 		drive(16);
 		if (held !== (40'b1 << i) || pressed !== held) $fatal(1,"key %d",i);
-		// Stop..Aiuto on R7, Indovina..Scrivi on Vss, A..Controllo on R0..R5.
-		scan_row = i < 5 ? 7 : i < 10 ? -1 : (i-10)/5;
-		expected = 5'b1 << (i%5);
-		rows = 0;
-		@(negedge clk);
-		if (k !== (scan_row == -1 ? expected : 0)) $fatal(1,"Vss %d",i);
-		for (r = 0; r < 8; r = r+1) begin
-			rows = 1 << r;
-			@(negedge clk);
-			if (k !== (scan_row == -1 || scan_row == r ? expected : 0))
-				$fatal(1,"matrix key %d, row %d",i,r);
-		end
+		check_spelling(i);
 		drive(0);
 		if (pressed !== 0 || k !== 0) $fatal(1,"release");
 		tap(1);
@@ -118,6 +131,36 @@ initial begin
 	drive(16);
 	if (!wake || k !== 16) $fatal(1,"Scrivi wake");
 	$display("PASS all 40 pad keys, matrix, wrap, repeat, shortcuts, PS/2 overlap and wake");
+	spanish = 1;
+	reset = 1;
+	powered = 1;
+	drive(0);
+	reset = 0;
+	drive(0);
+	if (focus != 1) $fatal(1,"Spanish initial Listo");
+	drive(32);
+	if (pressed != 40'b1 << 3) $fatal(1,"Borra");
+	drive(64);
+	if (pressed != 40'b1 << 39) $fatal(1,"Entra");
+	drive(128);
+	if (pressed != 2) $fatal(1,"Listo");
+	drive(0);
+	tap(2);
+	for (i = 0; i < 40; i = i+1) begin
+		drive(16);
+		if (pressed !== (40'b1 << i) || wake !== (i == 9)) $fatal(1,"Spanish pad %d",i);
+		ps2 = {~ps2[10], 1'b1, SPANISH_CODES[9*i +: 9]};
+		drive(0);
+		if (pressed !== (40'b1 << i) || wake !== (i == 9)) $fatal(1,"Spanish PS/2 %d",i);
+		check_spelling(i);
+		ps2 = {~ps2[10], 1'b0, SPANISH_CODES[9*i +: 9]};
+		drive(0);
+		if (pressed !== 0 || k !== 0) $fatal(1,"Spanish release");
+		tap(1);
+		if (i%10 == 9) tap(4);
+	end
+	$display("PASS all 40 Spanish keys via pad and PS/2, R0..R7, Vss, wake and shortcuts");
+	spanish = 0;
 	math_mode = 1;
 	reset = 1;
 	powered = 1;

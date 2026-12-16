@@ -4,7 +4,9 @@ module speech_output_tb;
 reg clk = 0, reset = 1, tick = 0;
 always #1 clk = ~clk;
 reg [4:0] t;
-reg tmc0281 = 0, unvoiced = 0, pitch_zero = 0;
+import tms51xx_pkg::*;
+chip_t chip = CD2801;
+reg unvoiced = 0, pitch_zero = 0;
 reg [7:0] pitch = 100;
 wire signed [7:0] excitation;
 tms51xx_exc exc (.*);
@@ -24,7 +26,7 @@ initial begin
 		if ((i == 1 || i == 101) && excitation !== 43) $fatal(1,"CD2801 chirp");
 		if (i >= 41 && i <= 100 && excitation !== 0) $fatal(1,"chirp wrapped at %0d",i);
 	end
-	tmc0281 = 1;
+	chip = TMC0281;
 	pitch_zero = 1;
 	@(negedge clk);
 	pitch_zero = 0;

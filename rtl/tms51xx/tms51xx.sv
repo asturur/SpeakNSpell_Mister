@@ -1,10 +1,11 @@
 // Author: Andrea Bogazzi
 
-// TI TMC0281 and CD2801. The board supplies a 640 kHz oscillator enable.
+// TI TMC0281, TMC0281D and CD2801. The board supplies a 640 kHz oscillator enable.
 // Four oscillator periods form a T slot, 20 slots form an 8 kHz sample.
 // Launch ROM commands on the rising edge and sample data on the falling edge.
 module tms51xx (
-	input         clk, reset, ce, tmc0281,
+	input         clk, reset, ce,
+	input tms51xx_pkg::chip_t chip,
 	input   [3:0] ctl,
 	input         pdc, cs,
 	output  [3:0] ctl_out, ctl_oe,
@@ -94,6 +95,7 @@ tms51xx_ctrl ctrl(
 );
 
 tms51xx_frame frame(
+    .chip         ( chip         ),
     .clk          ( clk          ),
     .reset        ( restart      ),
     .tick         ( advance      ),
@@ -119,7 +121,7 @@ tms51xx_interp interp(
     .clk          ( clk          ),
     .reset        ( quiet        ),
     .tick         ( advance      ),
-    .tmc0281      ( tmc0281      ),
+    .chip         ( chip         ),
     .t            ( t            ),
     .ip           ( ip           ),
     .pc           ( pc           ),
@@ -133,15 +135,15 @@ tms51xx_interp interp(
 );
 
 tms51xx_exc exc(
-    .clk        ( clk        ),
-    .reset      ( quiet      ),
-    .tick       ( advance    ),
-    .t          ( t          ),
-    .tmc0281    ( tmc0281    ),
-    .unvoiced   ( unvoiced   ),
-    .pitch_zero ( pitch_zero ),
-    .pitch      ( pitch      ),
-    .excitation ( excitation )
+    .clk        ( clk          ),
+    .reset      ( quiet        ),
+    .tick       ( advance      ),
+    .t          ( t            ),
+    .chip       ( chip         ),
+    .unvoiced   ( unvoiced     ),
+    .pitch_zero ( pitch_zero   ),
+    .pitch      ( pitch        ),
+    .excitation ( excitation   )
 );
 
 tms51xx_lattice lattice(

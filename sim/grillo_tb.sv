@@ -1,4 +1,5 @@
 module grillo_tb;
+import tms51xx_pkg::*;
 reg clk = 0, reset = 1, download = 0;
 reg cart_download = 0, wr = 0;
 reg [2:0] machine = 0;
@@ -10,7 +11,7 @@ always #1 clk = ~clk;
 grillo dut (
 	.clk(clk), .reset(reset), .pad(8'd0), .ps2_key(ps2),
 	.focus(), .pressed(), .powered(powered),
-	.eight_digits(), .read_mode(), .digits(digits),
+	.eight_digits(), .read_mode(), .spanish(), .digits(digits),
 	.machine(machine), .audio(audio),
 	.cart_download(cart_download), .download(download),
 	.wr(wr), .addr(27'd0), .data(8'ha5)
@@ -31,6 +32,20 @@ task tap(input [8:0] code);
 		repeat (1200) @(negedge clk);
 		ps2 = {~ps2[10], 1'b0, code};
 		repeat (1200) @(negedge clk);
+	end
+endtask
+
+task select_machine(input [2:0] option, input chip_t expected);
+	begin
+		machine = option;
+		download = 1;
+		wr = 1;
+		@(negedge clk);
+		download = 0;
+		wr = 0;
+		machine = ~option;
+		@(negedge clk);
+		if (dut.speech.chip !== expected) $fatal(1, "wrong speech chip for machine %d",option);
 	end
 endtask
 
@@ -93,7 +108,15 @@ initial begin
 	@(negedge clk);
 	if (dut.run !== 1 || dut.math_mode !== 0 || dut.focus !== 1)
 		$fatal(1, "Expected Grillo on second download");
-	$display("PASS clocks, startup, unchecked firmware, machine selection and reset");
+	select_machine(0, CD2801);   // Grillo
+	select_machine(1, CD2801);   // Dictee
+	select_machine(2, TMC0281);  // Spell
+	select_machine(3, CD2801);   // Read
+	select_machine(4, CD2801);   // Math
+	select_machine(5, TMC0281);  // Spanish
+	select_machine(6, TMC0281D); // US 1981
+	select_machine(7, CD2801);   // UK 1981
+	$display("PASS clocks, startup, unchecked firmware, all eight speech chip selections and reset");
 	$finish;
 end
 endmodule

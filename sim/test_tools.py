@@ -91,7 +91,16 @@ class ReleaseTests(unittest.TestCase):
 
     def test_machine_option_order(self):
         top = (package.ROOT / "SpeakNSpell.sv").read_text()
-        labels = ["Grillo", "Dictee Magique", "Speak n Spell", "Speak n Read", "Speak n Math"]
+        labels = [
+            "Grillo",
+            "Dictee Magique",
+            "Speak n Spell",
+            "Speak n Read",
+            "Speak n Math",
+            "Speak n Spell ES",
+            "Spell US 1981",
+            "Spell UK 1981",
+        ]
         self.assertIn("O[14:12],Machine," + ",".join(labels) + ";", top)
         self.assertEqual(set(prepare_sd.MACHINES.values()), set(labels))
 
@@ -128,6 +137,20 @@ class ReleaseTests(unittest.TestCase):
         )
         self.assertEqual(len(list(games.iterdir())), 2)
 
+    def test_shared_panels(self):
+        launchers = prepare_sd.read_launchers(package.ROOT / "releases")
+        for model, original in (
+            ("snspellub", "snspell"),
+            ("snspelluka", "snspell"),
+            ("snspellp", "snspellua"),
+            ("snmathp", "snmath"),
+        ):
+            with self.subTest(model=model):
+                launcher, panel = launchers[pack_rom.MODELS[model].filename]
+                other, shared = launchers[pack_rom.MODELS[original].filename]
+                self.assertNotEqual(launcher, other)
+                self.assertEqual(panel, shared)
+
     def test_setup_archive(self):
         rbf = self.root / "test.rbf"
         rbf.write_bytes(b"test core")
@@ -136,6 +159,6 @@ class ReleaseTests(unittest.TestCase):
         with ZipFile(output) as archive:
             self.assertEqual(archive.read("SD/_Other/SpeakNSpell.rbf"), rbf.read_bytes())
             names = archive.namelist()
-            self.assertEqual(sum(name.endswith(".mgl") for name in names), 9)
-            self.assertEqual(sum(name.endswith(".pnl") for name in names), 7)
+            self.assertEqual(sum(name.endswith(".mgl") for name in names), 14)
+            self.assertEqual(sum(name.endswith(".pnl") for name in names), 8)
             self.assertFalse(any(name.endswith((".bin", ".vsm", ".zip", ".7z")) for name in names))

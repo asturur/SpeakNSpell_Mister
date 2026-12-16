@@ -2,6 +2,8 @@
 
 [Datamath’s board inventory](https://www.datamath.org/Speech/GrilloParlante.htm) gives the physical part numbers. [MAME’s Italian set](https://github.com/mamedev/mame/blob/master/src/mame/ti/snspell.cpp) supplies the ROM identities and a behavioral reference. The FPGA implements the controller, synthesizer and serial memory separately.
 
+The [Spanish prototype](https://datamath.org/Speech/SpeaknSpell_ES.htm) uses a CD2701 controller, TMC0281 synthesizer and two 16 KiB speech ROMs, CD2319 and CD2320. Datamath lists nine positions for its 1981 sample. The core follows [MAME’s 1980 prototype set](https://github.com/mamedev/mame/blob/master/src/mame/ti/snspell.cpp#L74-L79) and its [eight-position display](https://github.com/mamedev/mame/blob/master/src/mame/layout/snspellsp.lay).
+
 ## What the tests establish
 
 The TMS5100-family synthesizer and TMS6100 pass the digital command sequences and timing checks listed below at the handheld’s nominal clock. The [TI data manuals](README.md#chip-manuals-and-diagrams) define the external interface. Where the manuals omit internal details, the tests use the cited TI patent tables and diagrams. MAME comparisons are optional diagnostics.
@@ -24,9 +26,11 @@ The speech processor drives M1, M0 and ADD on the rising ROM clock edge. The TMS
 
 The [board test](../sim/vsm_tb.sv) checks power-up, held strobes, clock edges, all 32,768 nibbles of a parallel bank, both external select modes, bank carry, a branch across the cartridge boundary, reset and module ejection. The tests use the documented clock intervals. Timing and partial loads still need verification on a physical device.
 
-## TMC0281 and CD2801 speech
+## TMC0281, TMC0281D and CD2801 speech
 
-[The speech processor](../rtl/tms51xx/tms51xx.sv) drives a TMS6100 serial memory and accepts commands from the TMS0270. The four English-language spelling sets use TMC0281 energy, reflection and chirp tables. Grillo, Dictée Magique, Read and both Math sets use CD2801 tables. Both variants share the pitch table and timing logic.
+[The speech processor](../rtl/tms51xx/tms51xx.sv) drives a TMS6100 serial memory and accepts commands from the TMS0270. The 1978 and 1980 English sets, the Spanish prototype and the spelling patent use the TMC0281. Grillo, Dictée Magique, Read, UK 1981 and all Math sets use the CD2801. All three chip variants share the pitch table and timing logic.
+
+The [1981 US and UK sets](https://github.com/mamedev/mame/blob/2eba6f46c2ad46dac9c10cecb230809961443fcc/src/mame/ti/snspell.cpp#L932-L977) share the 1980 US controller program. Each has one 16 KiB speech ROM, CD2350A for the US or CD62175 for the UK. [MAME’s driver](https://github.com/mamedev/mame/blob/2eba6f46c2ad46dac9c10cecb230809961443fcc/src/mame/ti/snspell.cpp#L1164-L1169) selects TMC0281D for the US set and CD2801 for the UK set. These are the configurations we emulate. The TMS5100 data manual does not identify which revision shipped in each product.
 
 The [tables](../rtl/tms51xx/tms51xx_pkg.sv) derive from [Rodimus’s TMS5110](https://github.com/RodimusFVC/Arcade-Galaxian_MiSTer/blob/99bc1c7af71ccf891047b1eb82f776cedcac728e/rtl/rodimus/tms5110/tms5110.sv) and [MAME](https://sources.debian.org/src/mame/0.289%2Bdfsg1-1/src/devices/sound/tms5110r.hxx) under BSD-3-Clause.
 
@@ -45,16 +49,23 @@ The board supplies 640 kHz enables. Four enables form a 6.25 µs T period. Twent
 
 The [TI TMS5100 manual, PDF pages 4–5](manuals/TMS5100-data-manual.pdf#page=4) provides a family-level check. At normal speed one 25 ms frame contains 200 samples at 8 kHz, split into eight 25-sample interpolation periods. A full voiced frame takes 49 bits, an unvoiced frame 28, a repeat 10 and silence or stop 4. The [chip bus test](../sim/speech_bus_tb.sv) drives the manual’s readback and talk sequences through both chips. It reconstructs “HELP” from [TI Table V](patents/US4189779A.pdf#page=73) using the serial order in section 2.1. The ten-bit frames in the printed example put pitch before repeat. The test sends repeat first, checks each decoded field and the bit count after each frame and expects 538 bits over 25 frames, or 5,000 active samples. The manual describes an eight-bit speaker DAC.
 
-The data manual defines the field widths and frame timing. The [table test](../sim/speech_tables_tb.sv) checks the lookup functions against the following TI publications. All code numbers and values below are hexadecimal. Each variant has 16 energy, 32 pitch, 168 reflection and 41 chirp entries. Both use the same eight interpolation divisors. The chirp values come from the function column before storage inversion.
+The data manual defines the field widths and frame timing. The [table test](../sim/speech_tables_tb.sv) checks the two sets of lookup values against TI’s published tables. MAME supplies the evidence for which tables the TMC0281D combines. All code numbers and values below are hexadecimal. Each variant has 16 energy, 32 pitch, 168 reflection and 41 chirp entries. All three use the same eight interpolation divisors. The chirp values come from the function column before storage inversion.
 
-| Model | Primary source | Interpretation |
+| Model | Evidence | Interpretation |
 | --- | --- | --- |
 | CD2801 | [US 4,403,965, Tables I, III and V](https://patents.google.com/patent/US4403965A/en) | K9 code `03` uses `3ED` (−19), also printed in [TI’s arithmetic learning aid patent](https://patents.google.com/patent/US4946391A/en). [MAME’s CD2801 notes](https://sources.debian.org/src/mame/0.289%2Bdfsg1-1/src/devices/sound/tms5110r.hxx) report `3E0` (−32) for the silicon. |
+| TMC0281D | [MAME’s PROMOUT dump notes and coefficient definitions](https://github.com/mamedev/mame/blob/2eba6f46c2ad46dac9c10cecb230809961443fcc/src/devices/sound/tms5110r.hxx#L366-L389) | MAME credits PlgDavid’s 2014 digital dump. The [RTL](../rtl/tms51xx/tms51xx.sv) selects the CD2801 energy scale and the TMC0281 reflection coefficients and chirp. The [speech probe](../sim/speech_probe.sv) checks all three selections. |
 | TMC0281 | [GB 2,076,205, Tables IV, VI and VIII](https://patents.google.com/patent/GB2076205A/en) | K1 code `1F` uses `1E2` and K7 code `0D` uses `118`. Both appear in [US 4,189,779](patents/US4189779A.pdf#page=74) and [US 4,331,836](https://patents.google.com/patent/US4331836A/en) as well. |
 
 The early tables disagree in several places. The British scan gives all ten coefficients in range, whereas [US 4,189,779, Table VI](patents/US4189779A.pdf#page=74) includes values such as `1754` that cannot fit ten bits. Three entries use [US 4,331,836, Table VI](patents/US4331836A.pdf#page=73) in place of the British printing. K2 code `15` uses `136` as in US 4,189,779, avoiding a duplicate `11E`. Pitch codes `17` and `1A` use `06B` and `07B` as in US 4,403,965. These are documented choices between published designs. The patents do not establish which mask TI shipped in a specific unit.
 
-[US 4,189,779, PDF page 64](patents/US4189779A.pdf#page=64) describes the pitch and energy latches that inhibit interpolation and gate 237 that requests zeroing K5–K10 during unvoiced frames. The [speech probe](../sim/speech_probe.sv) checks that K5–K10 clear after voiced → silence → unvoiced frames. [MAME’s notes](https://sources.debian.org/src/mame/0.289%2Bdfsg1-1/src/devices/sound/tms5110r.hxx) distinguish early and late CD2801 behavior. The [available images](README.md#speech-silicon) do not establish which behavior the Italian board has.
+### Interpolation by revision
+
+[Board logic](../rtl/grillo.sv) selects a single [`chip_t`](../rtl/tms51xx/tms51xx_pkg.sv) value for the speech tables and [frame decoder](../rtl/tms51xx/tms51xx_frame.sv). All three chips inhibit interpolation when voicing changes or speech starts from silence. [US 4,189,779, PDF page 64](patents/US4189779A.pdf#page=64) describes the pitch and energy latches and gate 237, which requests clearing K5–K10 during unvoiced frames.
+
+For **TMC0281**, the decoder remembers whether interpolation was inhibited on entry to the previous frame. If that frame was unvoiced speech and the next frame is silent, energy holds through IP7 and drops to zero at the next IP0. Two consecutive unvoiced frames before silence give normal decay. This is an approximation based on [MAME’s commented-out `INTERP BUG1` condition](https://github.com/mamedev/mame/blob/2eba6f46c2ad46dac9c10cecb230809961443fcc/src/devices/sound/tms5110.cpp#L350-L365). The TI manual does not specify this revision detail.
+
+**TMC0281D** and **CD2801** use normal decay in both cases. [MAME’s revision notes](https://github.com/mamedev/mame/blob/2eba6f46c2ad46dac9c10cecb230809961443fcc/src/devices/sound/tms5110r.hxx#L366-L414) report TMC0281-like behavior on early CD2801 parts and later behavior on CD2801A. We assume the later behavior for all CD2801 machines because the exact mask is uncertain. The [available images](README.md#speech-silicon) do not resolve it for Il Grillo Parlante. The [speech probe](../sim/speech_probe.sv) checks that K5–K10 clear after voiced → silence → unvoiced on every model. The reported failure to clear them on some chips remains unverified.
 
 ### Lattice and output
 
@@ -71,7 +82,7 @@ The [lattice](../rtl/tms51xx/tms51xx_lattice.sv) keeps products in flight across
 | T19 | K2 × U1 | Next U10 |
 | T20 | K1 × U0 | B9 |
 
-The [speaker DAC](../rtl/tms51xx/tms51xx_dac.sv) takes seven magnitude bits from Y10–Y4, inverts those bits for negative values and saturates on overflow. It outputs signed PCM at the sample boundary. Speaker acoustics, oscillator tolerance, precise command latency, the noise sequence and revision-specific interpolation still need physical measurements. The two variants share the same transition rules.
+The [speaker DAC](../rtl/tms51xx/tms51xx_dac.sv) takes seven magnitude bits from Y10–Y4, inverts those bits for negative values and saturates on overflow. It outputs signed PCM at the sample boundary. Speaker acoustics, oscillator tolerance, precise command latency, the noise sequence and revision-specific interpolation still need physical measurements.
 
 The [lattice test](../sim/lattice_tb.sv) checks each slot against an independent recurrence for 1,024 samples. The normal suite covers 7,168 multiplier inputs. To test all 16,777,216 input pairs with Verilator, run from the project root.
 
@@ -106,7 +117,7 @@ The feedback counter and one-level return register follow [Figs. 18–21](patent
 
 The [I/O circuit](../rtl/tms0270/tms0270_io.sv) follows [Figs. 15a–18](patents/US4189779A.pdf#page=35). TDO with status set saves four low bits. TDO with status clear takes two more bits from A to address the output PLA. R12 selects the speech chip, R11 enables accumulator output and R10 supplies PDC. When reading speech, the [board](../rtl/grillo.sv) masks each CTL bit with the synthesizer’s output enable. TEST TALK drives CTL1 alone. During speech access the display retains its last decoded pattern.
 
-The [controller test](../sim/tms0270_tb.sv) exercises these transfers with synthetic data. The [firmware tests](../docs/simulation.md#firmware-and-mame) check all nine sets and fail if both chips drive CTL together.
+The [controller test](../sim/tms0270_tb.sv) exercises these transfers with synthetic data. The [firmware tests](../docs/simulation.md#firmware-and-mame) check all 14 sets and fail if both chips drive CTL together.
 
 **Limits.** The slot assignments approximate the transfer windows with synchronous FPGA memories. The board clears RAM and DAM during the first 128 system clocks after reset and treats undriven CTL bits as zero. The patents do not establish those startup and electrical details for CD2702. The [die photos](README.md#chip-manuals-and-diagrams) remain a reference for mask-specific differences. Instruction and PLA interpretation retain work from the BSD-3-Clause MAME TMS0270, TMS0980 and TMS1K base models by hap and Wilbert Pol.
 

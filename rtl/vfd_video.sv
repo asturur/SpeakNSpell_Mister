@@ -3,7 +3,7 @@
 module vfd_video (
 	input          clk,
 	input  [143:0] digits,
-	input          eight_digits, read_mode,
+	input          eight_digits, read_mode, spanish,
 	input          panel_download, panel_clear, io_wr,
 	input   [26:0] io_addr,
 	input    [7:0] io_data,
@@ -17,7 +17,7 @@ module vfd_video (
 );
 
 `include "rtl/panel/layout.svh"
-reg eight_grids = 0, reading = 0;
+reg eight_grids = 0, reading = 0, accent = 0;
 // All stencils have a 30-pixel stride. Read uses 27 columns per position.
 wire [4:0] pitch = reading ? READ_DIGIT_W : DIGIT_W;
 wire [8:0] glass_x = eight_grids ? US_VFD_X : VFD_X;
@@ -47,6 +47,7 @@ always @(posedge clk) begin
 		if (h == 0 && y == 0) begin
 			eight_grids <= eight_digits;
 			reading <= read_mode;
+			accent <= spanish;
 			cursor <= focus;
 			down <= pressed;
 			grids <= digits;
@@ -60,7 +61,7 @@ always @(posedge clk) begin
 end
 
 // Each stencil entry selects a segment and its phosphor intensity.
-reg [6:0] segments [0:3*DIGIT_W*DIGIT_H-1];
+reg [6:0] segments [0:4*DIGIT_W*DIGIT_H-1];
 initial $readmemh("rtl/panel/segments.hex", segments);
 
 // Separate horizontal counters avoid dividing pixel coordinates by 30
@@ -87,7 +88,8 @@ end
 
 wire glass = h >= glass_x && h < glass_end && y >= VFD_Y && y < VFD_Y+{3'd0, DIGIT_H};
 wire [5:0] dy = y[5:0] - VFD_Y[5:0];
-wire [11:0] stencil_addr = glass ? (eight_grids ? 12'd1200 : reading ? 12'd2400 : 12'd0) + dy*DIGIT_W + {7'd0, dx} : 0;
+wire [12:0] stencil_base = accent ? 13'd3600 : reading ? 13'd2400 : eight_grids ? 13'd1200 : 13'd0;
+wire [12:0] stencil_addr = glass ? stencil_base + dy*DIGIT_W + {8'd0, dx} : 0;
 
 wire panel_enabled, panel_cap;
 wire [23:0] panel_rgb;

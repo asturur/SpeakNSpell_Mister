@@ -4,8 +4,15 @@
 
 package tms51xx_pkg;
 
-function automatic [7:0] energy_tab(input logic tmc0281, input [3:0] i);
-    if (tmc0281) case (i)
+typedef enum logic [1:0] {
+    TMC0281,
+    TMC0281D,
+    CD2801
+} chip_t;
+
+// TMC0281D shares the CD2801 energy scale and the TMC0281 K and chirp tables.
+function automatic [7:0] energy_tab(input chip_t chip, input [3:0] i);
+    if (chip == TMC0281) case (i)
         0: energy_tab = 0;  1: energy_tab = 0;  2: energy_tab = 1;  3: energy_tab = 1;
         4: energy_tab = 2;  5: energy_tab = 3;  6: energy_tab = 5;  7: energy_tab = 7;
         8: energy_tab = 10;  9: energy_tab = 15;  10: energy_tab = 21;  11: energy_tab = 30;
@@ -32,9 +39,9 @@ function automatic [7:0] pitch_tab(input [4:0] i);
     endcase
 endfunction
 
-function automatic signed [9:0] k_tab(input logic tmc0281, input [3:0] k, input [4:0] i);
+function automatic signed [9:0] k_tab(input chip_t chip, input [3:0] k, input [4:0] i);
     // TI GB 2,076,205 Table VI. K2[21] follows US 4,331,836 Table VI.
-    if (tmc0281) case (k)
+    if (chip == TMC0281 || chip == TMC0281D) case (k)
     0: case (i)
         0: k_tab = -501;  1: k_tab = -497;  2: k_tab = -493;  3: k_tab = -488;
         4: k_tab = -480;  5: k_tab = -471;  6: k_tab = -460;  7: k_tab = -446;
@@ -165,8 +172,8 @@ function automatic signed [9:0] k_tab(input logic tmc0281, input [3:0] k, input 
     endcase
 endfunction
 
-function automatic signed [7:0] chirp_tab(input logic tmc0281, input [5:0] i);
-    if (tmc0281) case (i)
+function automatic signed [7:0] chirp_tab(input chip_t chip, input [5:0] i);
+    if (chip == TMC0281 || chip == TMC0281D) case (i)
         0: chirp_tab = 8'h00;  1: chirp_tab = 8'h2a;  2: chirp_tab = 8'hd4;  3: chirp_tab = 8'h32;
         4: chirp_tab = 8'hb2;  5: chirp_tab = 8'h12;  6: chirp_tab = 8'h25;  7: chirp_tab = 8'h14;
         8: chirp_tab = 8'h02;  9: chirp_tab = 8'he1;  10: chirp_tab = 8'hc5;  11: chirp_tab = 8'h02;

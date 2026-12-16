@@ -54,7 +54,7 @@ def rtl_header():
     return "\n".join(lines) + "\n"
 
 
-def segment_stencil(english=False, reading=False):
+def segment_stencil(english=False, reading=False, spanish=False):
     # Each pixel stores its nearest segment (low nibble) and glow level.
     lines = [
         (8, 4, 23, 4),
@@ -74,10 +74,12 @@ def segment_stencil(english=False, reading=False):
         (1, 34, 1, 34),
         (1, 37, 0, 38),
     ]
-    if reading:
-        # Speak & Read places a stress mark above each letter instead of DP/AP.
+    if reading or spanish:
+        # Bit 14 drives the triangle above the letter on both displays.
         # Shift the bars down slightly to leave a gap below the mark.
         lines = [(a - 2, max(b, 6), c - 2, max(d, 6)) for a, b, c, d in lines[:14]]
+        if spanish:
+            lines.append((26, 36, 26, 36))
     if english:
         # Decimal and apostrophe are to the right of each US character.
         lines = [(a - 2, b, c - 2, d) for a, b, c, d in lines[:14]]
@@ -91,11 +93,13 @@ def segment_stencil(english=False, reading=False):
 
     for y in range(DIGIT_H):
         for x in range(DIGIT_W):
-            if reading and y < 3 and abs(x - READ_DIGIT_W // 2) <= 2 - y:
+            if (reading or spanish) and y < 3 and abs(x - READ_DIGIT_W // 2) <= 2 - y:
                 yield 6 * 16 + 14
                 continue
             r, bit = min((distance(x, y, line), i) for i, line in enumerate(lines))
-            if 8 <= bit <= 9 or bit == 15:
+            if spanish and bit == 14:
+                bit = 15  # The triangle occupies bit 14, leaving 15 for the point.
+            elif 8 <= bit <= 9 or bit == 15:
                 r += 0.42
             elif 10 <= bit <= 13:
                 r += 0.15

@@ -1,6 +1,6 @@
 module video_tb;
 reg clk = 0;
-reg eight_digits = 0, read_mode = 0;
+reg eight_digits = 0, read_mode = 0, spanish = 0;
 integer left = 25, stencil_base = 0, pitch = 30;
 reg [143:0] digits = {9{16'hffff}};
 reg [5:0] focus = 1;
@@ -14,7 +14,7 @@ reg [7:0] data;
 vfd_video dut (
 	.panel_download(download), .panel_clear(clear),
 	.io_wr(wr), .io_addr(addr), .io_data(data),
-	.clk(clk), .digits(digits), .eight_digits(eight_digits), .read_mode(read_mode),
+	.clk(clk), .digits(digits), .eight_digits(eight_digits), .read_mode(read_mode), .spanish(spanish),
 	.focus(focus), .pressed(pressed),
 	.ce_pix(ce), .hs(hs), .vs(vs), .hblank(hb), .vblank(vb), .rgb(rgb)
 );
@@ -107,6 +107,9 @@ task frame(input bit expect_panel);
 					end
 				end
 			end
+		if (stencil_base == 3600 && (dut.segments[3600 + 13] !== 7'h6e ||
+		    dut.segments[3600 + 36*30 + 26] !== 7'h6f))
+			$fatal(1, "Spanish accent or decimal point");
 		if (capture == 0 && seen !== (pitch == 27 ? 16'h7fff : 16'hffff)) $fatal(1,"missing segments %h",seen);
 	end
 endtask
@@ -136,6 +139,13 @@ initial begin
 		wait (dut.y == 150);
 		load_panel("releases/SpeakNRead.pnl");
 		wait (dut.y == 241);
+		wait (dut.y == 1);
+		read_mode = 0;
+		eight_digits = 1;
+		spanish = 1;
+		wait (dut.y == 150);
+		load_panel("releases/SpeakSpain.pnl");
+		wait (dut.y == 241);
 		wait (dut.y == 150);
 		clear = 1;
 		repeat (4) @(negedge clk);
@@ -150,10 +160,11 @@ initial begin
 		pitch = 27;
 		stencil_base = 2400;
 	end
-	if ($test$plusargs("english") || $test$plusargs("french")) begin
+	spanish = $test$plusargs("spanish");
+	if ($test$plusargs("english") || $test$plusargs("french") || spanish) begin
 		eight_digits = 1;
 		left = 40;
-		stencil_base = 1200;
+		stencil_base = spanish ? 3600 : 1200;
 	end
 	if ($value$plusargs("rgb=%s",path)) begin
 		capture = $fopen(path,"wb");
@@ -162,6 +173,7 @@ initial begin
 			digits = read_mode ? 144'h0000_0000_0000_0000_3070_0039_003f_0038_038f :
 			         $test$plusargs("math") ? 144'h00c8_00e7_0000_0000_03c0_003f_0000_0000_0000 :
 			         $test$plusargs("french") ? 144'h0000_00f7_0000_00f9_0038_0038_00f9_00f3_00f9 :
+			         spanish ? 144'h0000_00f7_00f9_20f3_0301_00f9_0038_00f9_030f :
 			         eight_digits ? 144'h0000_00f7_0000_0000_0038_0038_00f9_00f3_00ed :
 			                   144'h0000_00f7_0000_0309_1430_0309_20f3_0039_00ed;
 		if (!$value$plusargs("focus=%d",focus)) focus = 1;
@@ -184,6 +196,10 @@ initial begin
 		pitch = 27;
 		stencil_base = 2400;
 		frame(1); // Read
+		left = 40;
+		pitch = 30;
+		stencil_base = 3600;
+		frame(1); // Spanish
 		$display("PASS 320x224 panels, 8/9/10 positions, Read stress marks and dark tenth cell, inverted cursor");
 	end
 	$finish;

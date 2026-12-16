@@ -1,4 +1,6 @@
 module firmware_tb;
+import tms51xx_pkg::*;
+chip_t expected_chip;
 reg clk = 0, reset = 1, download = 0, wr = 0;
 reg cart_download = 0;
 reg [2:0] machine;
@@ -8,15 +10,16 @@ wire [5:0] focus;
 reg [26:0] addr = 0;
 reg [7:0] data;
 wire [143:0] digits;
-wire powered, eight_digits, read_mode;
-bit english, french, reading, math, math84;
+wire powered, eight_digits, read_mode, spanish_mode;
+bit english, spanish, french, reading, math, math84, math_patent, us81, uk81;
+string model;
 integer size;
 wire signed [15:0] audio;
 always #1 clk = ~clk;
 grillo dut (
 	.clk(clk), .reset(reset), .pad(pad), .ps2_key(ps2),
 	.focus(focus), .pressed(), .powered(powered),
-	.eight_digits(eight_digits), .read_mode(read_mode), .digits(digits),
+	.eight_digits(eight_digits), .read_mode(read_mode), .spanish(spanish_mode), .digits(digits),
 	.machine(machine), .audio(audio),
 	.cart_download(cart_download), .download(download),
 	.wr(wr), .addr(addr), .data(data)
@@ -47,9 +50,10 @@ always @(posedge clk) begin
 end
 
 // R8 is disconnected on the eight-digit display.
-wire [143:0] visible = {(english || french) ? 16'd0 : digits[143:128], digits[127:0]};
+wire [143:0] visible = {(english || spanish || french) ? 16'd0 : digits[143:128], digits[127:0]};
 wire [143:0] prompt = reading ? 144'h0000_0000_0000_0000_0000_0000_00f3_00f7_1409 :
                        math ? 144'h000f_0000_0039_00c8_0000_0000_03c0_0000_0000 :
+                       spanish ? 144'h0000_00f7_00f9_20f3_0301_00f9_0038_00f9_030f :
                        french ? 144'h0000_00f7_0000_00f9_0038_0038_00f9_00f3_00f9 :
                        english ? 144'h0000_00f7_0000_0000_0038_0038_00f9_00f3_00ed :
                            144'h0000_00f7_0000_0309_1430_0309_20f3_0039_00ed;
@@ -67,8 +71,9 @@ task load;
 		end
 		download = 0;
 		repeat (3) @(negedge clk);
-		if (!dut.run || dut.tmc0281 !== english || dut.math_mode !== math ||
-		    read_mode !== reading || eight_digits !== (english || french))
+		if (!dut.run || dut.speech.chip !== expected_chip ||
+		    dut.two_banks !== (size == 39296) || dut.math_mode !== math ||
+		    spanish_mode !== spanish || read_mode !== reading || eight_digits !== (english || spanish || french))
 			$fatal(1, "Machine configuration at boot");
 		if (digits !== 0) $fatal(1, "Loader status persisted after boot");
 	end
@@ -101,13 +106,24 @@ endtask
 
 initial begin
 	if (!$value$plusargs("image=%s", path)) $fatal(1, "expected +image=...");
-	english = $test$plusargs("english");
-	french = $test$plusargs("french");
-	reading = $test$plusargs("snread");
-	math84 = $test$plusargs("snmatha");
-	math = math84 || $test$plusargs("snmath");
-	machine = math ? 3'd4 : reading ? 3'd3 : english ? 3'd2 : french ? 3'd1 : 3'd0;
-	size = (english || math || reading) ? 39296 : 22912;
+	if (!$value$plusargs("model=%s", model)) $fatal(1, "expected +model=...");
+	us81 = model == "snspellub";
+	uk81 = model == "snspelluka";
+	spanish = model == "snspellsp";
+	french = model == "snspellfr";
+	reading = model == "snread";
+	math84 = model == "snmatha";
+	math_patent = model == "snmathp";
+	math = math84 || math_patent || model == "snmath";
+	english = !(math || reading || french || spanish || model == "snspellit");
+	case (model)
+		"snspell", "snspellua", "snspelluk", "snspelljp", "snspellsp", "snspellp":
+			expected_chip = TMC0281;
+		"snspellub": expected_chip = TMC0281D;
+		default: expected_chip = CD2801;
+	endcase
+	if (!$value$plusargs("machine=%d", machine)) $fatal(1, "expected +machine=...");
+	size = (us81 || uk81 || french || model == "snspellit") ? 22912 : 39296;
 	fd = $fopen(path, "rb");
 	if (fd == 0 || $fread(image, fd) != size) $fatal(1, "bad image");
 	$fclose(fd);
@@ -139,6 +155,7 @@ initial begin
 	if (math || reading) begin
 		// First exercise from the matching MAME run, including the Read word BLOCK.
 		if (visible !== (reading ? 144'h0000_0000_0000_0000_3070_0039_003f_0038_038f :
+		                 math_patent ? 144'h00c8_0300_0000_0000_03c0_00fd_0000_0000_0000 :
 		                 math84 ? 144'h00c8_0007_0000_0000_03c0_00cf_0000_0000_0000 :
 		                 144'h00c8_00e7_0000_0000_03c0_003f_0000_0000_0000))
 			$fatal(1, "unexpected first exercise %h", visible);

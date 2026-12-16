@@ -13,7 +13,7 @@ module grillo (
 	input    [7:0] data,
 	output reg [143:0] digits,
 	output signed [15:0] audio,
-	output         eight_digits, read_mode,
+	output         eight_digits, read_mode, spanish,
 	output reg     powered
 );
 
@@ -44,7 +44,8 @@ wire [39:0] pad_keys;
 wire wake;
 
 // Machine order follows CONF_STR. OSD changes apply to the next BIN.
-localparam [2:0] GRILLO = 0, DICTEE = 1, SPELL = 2, READ_UNIT = 3, MATH = 4;
+localparam [2:0] GRILLO = 0, DICTEE = 1, SPELL = 2, READ_UNIT = 3, MATH = 4,
+                 SPANISH = 5, SPELL_US81 = 6, SPELL_UK81 = 7;
 reg [2:0] selected = GRILLO;
 reg downloading = 0;
 reg firmware = 0;
@@ -54,16 +55,27 @@ always @(posedge clk) begin
 	if (download && wr) firmware <= 1;
 end
 
-wire tmc0281 = selected == SPELL;
-wire math_mode = selected == MATH;
-assign eight_digits = tmc0281 || selected == DICTEE;
+import tms51xx_pkg::*;
+chip_t speech_chip;
+always @* begin
+	case (selected)
+		SPELL, SPANISH: speech_chip = TMC0281;
+		SPELL_US81:     speech_chip = TMC0281D;
+		default:        speech_chip = CD2801; // Grillo, Dictee, Read, Math and UK 1981
+	endcase
+end
+
+assign spanish = selected == SPANISH;
 assign read_mode = selected == READ_UNIT;
-wire two_banks = tmc0281 || read_mode || math_mode;
+wire math_mode = selected == MATH;
+assign eight_digits = selected != GRILLO && !math_mode && !read_mode;
+wire two_banks = selected == SPELL || spanish || read_mode || math_mode;
 
 wire load_cart = cart_download && firmware && !math_mode;
 wire restart = reset || download || downloading || load_cart;
 grillo_pad navigator(
     .math_mode ( math_mode ),
+    .spanish   ( spanish   ),
     .clk       ( clk       ),
     .reset     ( restart   ),
     .ms_tick   ( ms_tick   ),
@@ -75,6 +87,7 @@ grillo_pad navigator(
 
 grillo_keyboard keyboard(
     .math_mode ( math_mode ),
+    .spanish   ( spanish   ),
     .wake      ( wake      ),
     .pad_keys  ( pad_keys  ),
     .pressed   ( pressed   ),
@@ -107,24 +120,24 @@ tms0270 cpu(
 wire ce_sample, rom_rise, rom_fall;
 wire signed [15:0] pcm;
 tms51xx speech(
-    .clk         ( clk       ),
-    .reset       ( !run      ),
-    .ce          ( ce_640k   ),
-    .tmc0281     ( tmc0281   ),
-    .ctl         ( ctl       ),
-    .pdc         ( pdc       ),
-    .cs          ( r[12]     ),
-    .ctl_out     ( ctl_out   ),
-    .ctl_oe      ( ctl_oe    ),
-    .rom_rise    ( rom_rise  ),
-    .rom_fall    ( rom_fall  ),
-    .m0          ( m0        ),
-    .m1          ( m1        ),
-    .rom_add     ( rom_add   ),
-    .data_bit    ( serial    ),
-    .sample_ce   ( ce_sample ),
-    .sample      ( pcm       ),
-    .talk_status (           )
+    .clk         ( clk         ),
+    .reset       ( !run        ),
+    .ce          ( ce_640k     ),
+    .chip        ( speech_chip ),
+    .ctl         ( ctl         ),
+    .pdc         ( pdc         ),
+    .cs          ( r[12]       ),
+    .ctl_out     ( ctl_out     ),
+    .ctl_oe      ( ctl_oe      ),
+    .rom_rise    ( rom_rise    ),
+    .rom_fall    ( rom_fall    ),
+    .m0          ( m0          ),
+    .m1          ( m1          ),
+    .rom_add     ( rom_add     ),
+    .data_bit    ( serial      ),
+    .sample_ce   ( ce_sample   ),
+    .sample      ( pcm         ),
+    .talk_status (             )
 );
 assign audio = run ? pcm : 16'sd0;
 

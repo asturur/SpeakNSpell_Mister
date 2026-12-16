@@ -19,7 +19,7 @@ always @(posedge clk) begin
 end
 
 tms51xx speech (
-	.clk(clk), .reset(reset), .ce(1'b1), .tmc0281(1'b1),
+	.clk(clk), .reset(reset), .ce(1'b1), .chip(tms51xx_pkg::TMC0281),
 	.ctl(ctl), .pdc(pdc), .cs(1'b1), .ctl_out(result), .ctl_oe(drive),
 	.rom_rise(rise), .rom_fall(fall), .m0(m0), .m1(m1), .rom_add(add),
 	.data_bit(data_oe[3] ? data_out[3] : 1'b1),

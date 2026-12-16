@@ -5,7 +5,7 @@
 module speech_tables_tb;
 import tms51xx_pkg::*;
 
-reg early;
+chip_t chip;
 integer i;
 localparam [255:0] PITCH = {
 	128'h00_29_2B_2D_2F_31_33_35_37_3A_3C_3F_42_46_49_4C,
@@ -18,11 +18,11 @@ task parameters(input [127:0] energy, input [327:0] chirp);
 	integer n;
 	begin
 		for (n = 0; n < 16; n = n+1)
-			if (energy_tab(early, n) !== energy[127-8*n -: 8])
-				$fatal(1, "energy code %h early=%b", n, early);
+			if (energy_tab(chip, n) !== energy[127-8*n -: 8])
+				$fatal(1, "energy code %h chip=%b", n, chip);
 		for (n = 0; n <= 40; n = n+1)
-			if (chirp_tab(early, n) !== chirp[327-8*n -: 8])
-				$fatal(1, "chirp address %d early=%b", n, early);
+			if (chirp_tab(chip, n) !== chirp[327-8*n -: 8])
+				$fatal(1, "chirp address %d chip=%b", n, chip);
 	end
 endtask
 
@@ -33,8 +33,10 @@ task k(input integer tap, input [383:0] column);
 		size = tap <= 2 ? 32 : tap <= 7 ? 16 : 8;
 		for (n = 0; n < size; n = n+1) begin
 			expected = column[12*(size-1-n) +: 12];
-			if ({2'b0, k_tab(early, tap-1, n)} !== expected)
-				$fatal(1, "K%0d code %h early=%b expected %h", tap, n, early, expected);
+			if (chip == TMC0281 && {2'b0, k_tab(TMC0281D, tap-1, n)} !== expected)
+				$fatal(1, "TMC0281D K%0d code %h expected %h", tap, n, expected);
+			if ({2'b0, k_tab(chip, tap-1, n)} !== expected)
+				$fatal(1, "K%0d code %h chip=%b expected %h", tap, n, chip, expected);
 		end
 	end
 endtask
@@ -47,7 +49,7 @@ initial begin
 			$fatal(1, "interpolation count %d", i[2:0]);
 
 	// US 4,403,965, Tables I, III and V.
-	early = 0;
+	chip = CD2801;
 	parameters(128'h00_01_02_03_04_06_08_0B_10_17_21_2F_3F_55_72_00, {
 		128'h00_2B_D4_33_B3_12_25_14_02_E2_C6_03_60_5B_05_0F,
 		128'h26_FC_A6_A5_D6_DD_DD_FD_25_2B_23_22_0F_FF_F8_EF,
@@ -67,7 +69,7 @@ initial begin
 
 	// GB 2,076,205, Tables VI and VIII. US 4,331,836 Table VI supplies
 	// K2 code 15 and the pitch entries at codes 17 and 1A (all hex).
-	early = 1;
+	chip = TMC0281;
 	parameters(128'h00_00_01_01_02_03_05_07_0A_0F_15_1E_2B_3D_56_00, {
 		128'h00_2A_D4_32_B2_12_25_14_02_E1_C5_02_5F_5A_05_0F,
 		128'h26_FC_A5_A5_D6_DD_DC_FC_25_2B_22_21_0F_FF_F8_EE,
@@ -84,7 +86,12 @@ initial begin
 	k(8,   96'h326_37B_3DA_03B_098_0EB_131_169);
 	k(9,   96'h31E_363_3AE_3FD_04C_097_0DC_118);
 	k(10,  96'h34D_386_3C3_001_03E_07B_0B3_0E7);
-	$display("PASS TI energy, pitch, K1-K10, chirp and interpolation tables for both variants");
+	// Check the D revision against both sets of verified tables.
+	for (i = 0; i < 16; i = i+1)
+		if (energy_tab(TMC0281D, i) !== energy_tab(CD2801, i)) $fatal(1, "TMC0281D energy %d",i);
+	for (i = 0; i <= 40; i = i+1)
+		if (chirp_tab(TMC0281D, i) !== chirp_tab(TMC0281, i)) $fatal(1, "TMC0281D chirp %d",i);
+	$display("PASS TI energy, pitch, K1-K10, chirp and interpolation tables for all three chips");
 	$finish;
 end
 endmodule

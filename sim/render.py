@@ -20,6 +20,7 @@ def main():
     language.add_argument(
         "--french", action="store_true", help="use La Dictée Magique and its boot prompt"
     )
+    language.add_argument("--spanish", action="store_true", help="Spanish prototype with accents")
     language.add_argument("--english", action="store_true", help="use the eight-digit English VFD")
     parser.add_argument("--panel", type=Path, help="override the default panel ROM")
     parser.add_argument("--pressed", action="store_true", help="hold the selected key")
@@ -55,6 +56,9 @@ def main():
             panel = panel or ROOT / (
                 "releases/SpeakNRead.pnl" if args.read else "releases/SpeakNMath.pnl"
             )
+        elif args.spanish:
+            command.append("+spanish")
+            panel = panel or ROOT / "releases/SpeakSpain.pnl"
         elif args.french:
             command.append("+french")
             panel = panel or ROOT / "releases/DicteeMagique.pnl"

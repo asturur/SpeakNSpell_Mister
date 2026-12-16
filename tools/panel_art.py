@@ -30,6 +30,8 @@ FONT = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ", [
     "6151494543",
 ]))
 FONT.update({"&": "3655492250", " ": "0000", "?": "0201510906", "'": "0503", "#": "147f147f14"})
+# Narrow capitals for the Spanish CH, LL and RR keys.
+FONT.update({"c": "3e414122", "h": "7f08087f", "l": "7f404040", "r": "7f091966"})
 SMALL = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ", [
     "1e051e","1f150a","0e1111","1f110e","1f1511","1f0501","0e111d","1f041f",
     "1f","08100f","1f041b","1f1010","1f021f","1f02081f","0e110e","1f0502",
@@ -451,10 +453,36 @@ def disc(cx, y, w, h, color):
         box(cx - w // 2 + inset, y + j, w - 2 * inset, 1, color)
 
 
+def spanish_icon(cx, cy, index, name, face):
+    if index == 1:  # Listo
+        for j in range(10):
+            radius = 7 - (j * 7 // 9)
+            box(cx - radius, cy - 5 + j, 2 * radius + 1, 1, INK)
+    elif index in (8, 9):
+        box(cx - 6, cy - 6, 12, 12, INK)
+        if index == 9:
+            box(cx - 4, cy - 4, 8, 8, face)
+    elif index < 10:
+        function_icon(cx, cy, {0: 36, 2: 37, 3: 38, 4: 3, 5: 2, 6: 5, 7: 8}[index])
+    elif index == 39:
+        function_icon(cx, cy, 39)
+    elif name == "Ñ":
+        text(cx, cy + 1, "N", INK, 2)
+        sprite(cx - 4, cy - 8, [".###..##", "##..###."], {"#": INK})
+    else:
+        text(cx, cy, name.lower() if len(name) == 2 else name, INK, 2)
+
+
 def keyboard(model):
     round_keys = model == "Speak1978"
     french = model == "DicteeMagique"
-    if french:
+    spanish = model == "SpeakSpain"
+    names = NAMES
+    if spanish:
+        box(5, 82, 310, 139, "ffca21", 12)
+        box(9, 83, 302, 130, "f04a23", 10)
+        box(12, 90, 296, 121, "087e99", 8)
+    elif french:
         box(5, 82, 310, 139, "ffb719", 12)
         box(9, 83, 302, 136, "f04a0d", 10)
         box(12, 90, 296, 121, "087dca", 8)
@@ -465,7 +493,15 @@ def keyboard(model):
     else:
         box(10, 89, 300, 123, INK, 9)
         box(12, 91, 296, 119, "075eac", 7)
-    if french:
+    if spanish:
+        names = (
+            "ACENTO LISTO PROGRAMA BORRA REPITE OTRAVEZ SECRETA DILO OFF ON "
+            "A B C CH D E F G H I J K L LL M N Ñ O P Q R RR S T U V X Y Z ENTRA"
+        ).split()
+        above = ((5, "OTRA"), (6, "PALABRA"), (9, "DELETREA"))
+        labels = (*names[:5], "VEZ", *names[6:10])
+        below = ("ENTRA",)
+    elif french:
         above = ((5, "MOT"), (6, "CODE"))
         labels = ("REJOUE", "REPETE", "AIDE", "MYSTERE", "SECRET", "LETTRE", "DIS-LE", "EPELLE")
         below = ("MODULE", "EFFACE", "ESSAIE")
@@ -475,17 +511,18 @@ def keyboard(model):
         below = ("MODULE", "ERASE", "ENTER")
     for i, label in above:
         text(key_origin(i)[0] + 12, 86, label, LEMON, small=True)
-    for i, label in enumerate(labels, 2):
+    for i, label in enumerate(labels, 10 - len(labels)):
         text(key_origin(i)[0] + 12, 95, label, LEMON, small=True)
-    for i, label in enumerate(below, 37):
+    for i, label in enumerate(below, 40 - len(below)):
         text(key_origin(i)[0] + 12, 206, label, LEMON, small=True)
-    text(key_origin(37)[0] + 12, 215, "2" if french else "SELECT", LEMON, small=True)
+    if not spanish:
+        text(key_origin(37)[0] + 12, 215, "2" if french else "SELECT", LEMON, small=True)
 
-    for i, name in enumerate(NAMES):
+    for i, name in enumerate(names):
         x, y = key_origin(i)
         cx = x + 12
         vowel = name in ("A", "E", "I", "O", "U") or (french and name == "Y")
-        action = i < 10 or i >= 36
+        action = i < 10 or i >= (39 if spanish else 36)
         if round_keys:
             if vowel:
                 disc(cx, y - 2, 27, 26, "ef3423")
@@ -497,7 +534,7 @@ def keyboard(model):
             disc(cx, y + 1, 19, 18, glint)
             disc(cx, y + 2, 19, 18, face)
         else:
-            if french:
+            if french or spanish:
                 dark, face, glint = (
                     ("c33216", "fb491b", "ff8752")
                     if action
@@ -513,11 +550,13 @@ def keyboard(model):
                     if vowel
                     else ("be4d12", "ff8019", "ffb447")
                 )
-            box(x, y, 25, 22, "075eac" if french else INK, 4)
+            box(x, y, 25, 22, "076880" if spanish else "075eac" if french else INK, 4)
             box(x + 1, y + 1, 23, 20, dark, 3)
             box(x + 1, y + 1, 23, 18, glint, 3)
             box(x + 2, y + 2, 21, 17, face, 2)
-        if french and i in (0, 1, 9):
+        if spanish:
+            spanish_icon(cx, y + 11, i, name, face)
+        elif french and i in (0, 1, 9):
             label = {0: "ARRET", 1: "DEPART", 9: "MARCHE"}[i]
             text(cx, y + 11, label, INK, small=True)
             if i == 0:
@@ -826,7 +865,10 @@ def panel_rom(model):
 
 def segment_hex():
     words = (
-        list(segment_stencil()) + list(segment_stencil(True)) + list(segment_stencil(reading=True))
+        list(segment_stencil())
+        + list(segment_stencil(True))
+        + list(segment_stencil(reading=True))
+        + list(segment_stencil(spanish=True))
     )
     return "".join(
         " ".join(f"{word:02x}" for word in words[i : i + 16]) + "\n"
@@ -852,6 +894,7 @@ if __name__ == "__main__":
         "Speak1978",
         "Speak1980",
         "SpeakJapan",
+        "SpeakSpain",
         "DicteeMagique",
         "SpeakNRead",
         "SpeakNMath",

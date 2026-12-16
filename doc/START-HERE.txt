@@ -14,23 +14,28 @@ SpeakNSpell for MiSTer
    contents of SD to /media/fat/ over the network.
 5. On MiSTer open Other and select the machine by name. Its MGL loads the
    core, the firmware and the matching artwork. Wait for the voice to finish
-   and press A on Go or use the Y shortcut. X submits and B erases.
+   and press A on Go (Listo in Spanish) or use Y. X submits and B erases.
 
 Which sets do I need?
 
    snspell       Speak & Spell US 1980
    snspellua     Speak & Spell US 1978
    snspelluk     Speak & Spell UK 1978
+   snspellub     Speak & Spell US 1981
+   snspelluka    Speak & Spell UK 1981
+   snspellp      Speak & Spell US Patent
    snspelljp     Speak & Spell Japan 1980
+   snspellsp     Speak & Spell Spanish prototype
    snspellfr     La Dictee Magique
    snspellit     Il Grillo Parlante
    snread        Speak & Read US 1980
    snmath        Speak & Math US 1980
    snmatha       Speak & Math US 1984
+   snmathp       Speak & Math US Patent (Mix It does not work)
 
 Use the sets for the machines you want. Merged parent archives can include
 several versions. With split sets include snspell.zip for the spelling
-versions and snmath.zip for snmatha. Use ROM sets, not MAME artwork ZIPs.
+versions and snmath.zip for snmatha and snmathp. Use MAME ROM sets.
 If a model is missing, check its archive, parent and the setup messages.
 
 What goes on the card?
@@ -47,9 +52,12 @@ firmware, then Load panel. The machine is set when the BIN loads.
 
    Grillo           Italian
    Dictee Magique   French
-   Speak n Spell    All US, UK and Japan spelling versions
+   Speak n Spell    US and UK 1978, US and Japan 1980, US Patent
+   Spell US 1981    US 1981
+   Spell UK 1981    UK 1981
+   Speak n Spell ES Spanish prototype
    Speak n Read     Read
-   Speak n Math     Both Math versions
+   Speak n Math     Math 1980, 1984 and US Patent
 
 The display stays visible on black until a valid panel loads.
 

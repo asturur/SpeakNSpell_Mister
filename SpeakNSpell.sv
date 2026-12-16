@@ -53,7 +53,7 @@ assign BUTTONS = 0;
 localparam CONF_STR = {
 	"SpeakNSpell;;",
 	"-,Speak & Spell / Read / Math;",
-	"O[14:12],Machine,Grillo,Dictee Magique,Speak n Spell,Speak n Read,Speak n Math;",
+	"O[14:12],Machine,Grillo,Dictee Magique,Speak n Spell,Speak n Read,Speak n Math,Speak n Spell ES,Spell US 1981,Spell UK 1981;",
 	"F1,BIN,Load firmware;",
 	"F2,VSMBIN,Load module;",
 	"F3,PNL,Load panel;",
@@ -111,7 +111,7 @@ assign VIDEO_ARY = (!ar) ? 13'd3 : 13'd0;
 
 wire reset = RESET | ~locked | status[0] | buttons[1];
 wire [143:0] digits;
-wire eight_digits, read_mode;
+wire eight_digits, read_mode, spanish;
 grillo grillo (
 	.clk(clk_sys), .reset(reset), .ps2_key(ps2_key),
 	.machine(status[14:12]),
@@ -119,7 +119,7 @@ grillo grillo (
 	.cart_download(ioctl_download && ioctl_index[7:0] == 2),
 	.download(ioctl_download && ioctl_index[7:0] == 1),
 	.wr(ioctl_wr), .addr(ioctl_addr), .data(ioctl_dout),
-	.eight_digits(eight_digits), .read_mode(read_mode), .digits(digits), .powered(LED_USER), .audio(audio)
+	.eight_digits(eight_digits), .read_mode(read_mode), .spanish(spanish), .digits(digits), .powered(LED_USER), .audio(audio)
 );
 
 grillo_video video (
@@ -130,7 +130,7 @@ grillo_video video (
 	.hoffset(status[7:4]), .voffset(status[11:8]),
 	.gamma_bus(gamma_bus), .video_clk(CLK_VIDEO), .sl(VGA_SL),
 	.focus(focus), .pressed(pressed),
-	.eight_digits(eight_digits), .read_mode(read_mode), .digits(status[2] ? {144{1'b1}} : digits),
+	.eight_digits(eight_digits), .read_mode(read_mode), .spanish(spanish), .digits(status[2] ? {144{1'b1}} : digits),
 	.ce_pix(CE_PIXEL), .hs(VGA_HS), .vs(VGA_VS), .de(VGA_DE),
 	.rgb({VGA_R, VGA_G, VGA_B})
 );

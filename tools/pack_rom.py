@@ -30,15 +30,20 @@ class Model(NamedTuple):
 # CRC32 values identify chips independently of the archive's file names.
 # fmt: off
 MODELS = {
-    "snread":     Model("SpeakNRead.bin",       0x78D40330, 0xC235636E, 0x504B96BB, 0xBF859848, (0xCBB0E2B1, 0x3D519504)),
-    "snmath":     Model("SpeakNMath.bin",       0xF1A94C7C, 0x7E06C7C5, 0x504B96BB, 0x5A2EB949, (0x4ED2E920, 0x571D5B5A)),
-    "snmatha":    Model("SpeakNMath1984.bin",   0x85B360A4, 0x35937360, 0x504B96BB, 0x1ABAD753, (0xF048DC81, 0x11989074)),
-    "snspellfr":  Model("DicteeMagique.bin",    0x78F1E05B, 0x895D6A4E, 0x504B96BB, 0x2478C595, (0x181A239E,)),
-    "snspellit":  Model("Grillo.bin",           0x5814E52F, 0x895D6A4E, 0x504B96BB, 0x2478C595, (0x63832002,)),
-    "snspellua":  Model("SpeakNSpell1978.bin",  0xEDB15132, 0xC2A7B747, 0x86737AC1, 0x9EBE12AB, (0xBEEA3373, 0xD51F0587)),
-    "snspelluk":  Model("SpeakNSpellUK.bin",    0xB7FF4E95, 0xC2A7B747, 0x86737AC1, 0x9EBE12AB, (0x0FAE755C, 0xE2A270EB)),
-    "snspelljp":  Model("SpeakNSpellJP.bin",    0xB60F056B, 0xF83B5D2D, 0x86737AC1, 0x2478C595, (0xAC010CCE, 0xB6F4BBA4)),
-    "snspell":    Model("SpeakNSpell.bin",      0xED8A4B1B, 0xF83B5D2D, 0x86737AC1, 0x2478C595, (0x2D03B292, 0xA6D56883)),
+    "snread":     Model("SpeakNRead.bin",        0x78D40330, 0xC235636E, 0x504B96BB, 0xBF859848, (0xCBB0E2B1, 0x3D519504)),
+    "snmath":     Model("SpeakNMath.bin",        0xF1A94C7C, 0x7E06C7C5, 0x504B96BB, 0x5A2EB949, (0x4ED2E920, 0x571D5B5A)),
+    "snmatha":    Model("SpeakNMath1984.bin",    0x85B360A4, 0x35937360, 0x504B96BB, 0x1ABAD753, (0xF048DC81, 0x11989074)),
+    "snmathp":    Model("SpeakNMathPatent.bin",  0x6888D9C5, 0x011F0C2D, 0x504B96BB, 0x5A2EB949, (0x4ED2E920, 0x571D5B5A)),
+    "snspellfr":  Model("DicteeMagique.bin",     0x78F1E05B, 0x895D6A4E, 0x504B96BB, 0x2478C595, (0x181A239E,)),
+    "snspellit":  Model("Grillo.bin",            0x5814E52F, 0x895D6A4E, 0x504B96BB, 0x2478C595, (0x63832002,)),
+    "snspellp":   Model("SpeakNSpellPatent.bin", 0x1D076C88, 0xD3F5A37D, 0x86737AC1, 0x9EBE12AB, (0xBEEA3373, 0xD51F0587)),
+    "snspellsp":  Model("SpeakNSpellES.bin",     0xBB404962, 0x5230612A, 0x86737AC1, 0xF26980BD, (0xF293AC2F, 0x16B68766)),
+    "snspellua":  Model("SpeakNSpell1978.bin",   0xEDB15132, 0xC2A7B747, 0x86737AC1, 0x9EBE12AB, (0xBEEA3373, 0xD51F0587)),
+    "snspellub":  Model("SpeakNSpell1981.bin",   0x1CA33CDA, 0xF83B5D2D, 0x86737AC1, 0x2478C595, (0x2ADDA742,)),
+    "snspelluk":  Model("SpeakNSpellUK.bin",     0xB7FF4E95, 0xC2A7B747, 0x86737AC1, 0x9EBE12AB, (0x0FAE755C, 0xE2A270EB)),
+    "snspelluka": Model("SpeakNSpellUK1981.bin", 0x4B4A087C, 0xF83B5D2D, 0x86737AC1, 0x2478C595, (0x6E1063D4,)),
+    "snspelljp":  Model("SpeakNSpellJP.bin",     0xB60F056B, 0xF83B5D2D, 0x86737AC1, 0x2478C595, (0xAC010CCE, 0xB6F4BBA4)),
+    "snspell":    Model("SpeakNSpell.bin",       0xED8A4B1B, 0xF83B5D2D, 0x86737AC1, 0x2478C595, (0x2D03B292, 0xA6D56883)),
 }
 # fmt: on
 

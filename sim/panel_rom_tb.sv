@@ -66,6 +66,7 @@ initial begin
 	load("releases/Speak1980.pnl", SIZE, SIZE-1, 1);
 	check_panel("releases/Speak1980.pnl");
 	check_panel("releases/SpeakJapan.pnl");
+	check_panel("releases/SpeakSpain.pnl");
 	check_panel("releases/DicteeMagique.pnl");
 	check_panel("releases/SpeakNRead.pnl");
 	check_panel("releases/SpeakNMath.pnl");

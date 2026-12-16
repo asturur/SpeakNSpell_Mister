@@ -7,7 +7,7 @@ module grillo_pad #(
 	input         clk,
 	input         reset,
 	input         ms_tick,
-	input         powered, math_mode,
+	input         powered, math_mode, spanish,
 	input   [7:0] pad,
 	output  [5:0] focus,
 	output [39:0] held
@@ -56,7 +56,7 @@ always @(posedge clk) begin
 	else if (!action) armed <= 1;
 end
 
-wire [5:0] erase_key = math_mode ? 6'd30 : 6'd38;
+wire [5:0] erase_key = math_mode ? 6'd30 : spanish ? 6'd3 : 6'd38;
 wire [5:0] go_key = math_mode ? 6'd29 : 6'd1;
 wire [5:0] key = pad[4] ? focus : pad[5] ? erase_key : pad[6] ? 6'd39 : go_key;
 assign held = armed && action && (powered || key == 9) ? (40'b1 << key) : 40'b0;

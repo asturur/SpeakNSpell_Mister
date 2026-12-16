@@ -1,7 +1,7 @@
 // The five K inputs combine selected R rows with the hardwired Vss row.
 module grillo_keyboard (
 	input         clk,
-	input         reset, math_mode,
+	input         reset, math_mode, spanish,
 	output        wake,
 	input  [10:0] ps2_key,
 	input   [7:0] rows,
@@ -12,17 +12,17 @@ module grillo_keyboard (
 
 reg toggle;
 reg [9:0] numpad;
-reg plus, minus, times, divide, point, less, greater;
+reg plus, minus, times, divide, point, comma, period;
 reg [44:0] keys;
-reg del, home, f1, kp_enter;
+reg del, home, f1, kp_enter, semicolon, slash;
 
 always @(posedge clk) begin
 	toggle <= ps2_key[10];
 	if (reset) begin
 		keys <= 0;
 		numpad <= 0;
-		{plus, minus, times, divide, point, less, greater} <= 0;
-		{del, home, f1, kp_enter} <= 0;
+		{plus, minus, times, divide, point, comma, period} <= 0;
+		{del, home, f1, kp_enter, semicolon, slash} <= 0;
 	end else if (toggle != ps2_key[10]) begin
 		// PS/2 set 2, bit 8 is the E0 prefix, bit 9 is make/break.
 		case (ps2_key[8:0])
@@ -87,23 +87,35 @@ always @(posedge clk) begin
 			9'h07c: times <= ps2_key[9];
 			9'h14a: divide <= ps2_key[9];
 			9'h071: point <= ps2_key[9];
-			9'h041: less <= ps2_key[9];
-			9'h049: greater <= ps2_key[9];
+			9'h041: comma <= ps2_key[9];
+			9'h049: period <= ps2_key[9];
+			9'h04c: semicolon <= ps2_key[9];
+			9'h04a: slash <= ps2_key[9];
 			default: ;
 		endcase
 	end
 end
 
-// Screen positions 0..9 correspond to K matrix inputs 35..44.
-// OR the sources so a release on one cannot clear the other.
-wire [44:0] combined = keys | {pad_keys[9:0], 5'b0, pad_keys[39:10]} |
-                       {f1, 7'b0, home, 6'b0, kp_enter, del, 28'b0};
+// Map PS/2 to panel positions before combining with the pad. Both
+// spelling keyboards use the same contacts for a given panel position.
+wire [39:0] spell_keys = {
+	keys[29] | kp_enter, keys[28] | del, keys[27:0],
+	keys[44] | f1, keys[43:37], keys[36] | home, keys[35]
+};
+// Spanish adds CH, LL, Ñ and RR, omits W and moves Acento and Borra to R7.
+wire [39:0] spanish_keys = {
+	keys[29] | kp_enter, keys[25:23], keys[21:18], slash, keys[17],
+	keys[16:14], semicolon, keys[13:12], period, keys[11:9],
+	keys[8:3], comma, keys[2:0],
+	keys[44] | f1, keys[35], keys[42:39], keys[28] | del, keys[37], keys[36] | home, keys[26]
+};
+
 // Math has no Vss contacts. Its On key wakes the board independently of R6.
 wire [9:0] numbers = numpad | {keys[44:36], keys[27]};
 wire [39:0] math_keys = pad_keys | {
 	keys[29] | kp_enter, keys[8], 2'b0, plus, keys[4], point, numbers[0], 1'b0, keys[28] | del,
-	keys[16] | home, keys[20], 2'b0, minus, numbers[3:1], 1'b0, less,
-	keys[35], keys[24], 2'b0, times, numbers[6:4], 1'b0, greater,
+	keys[16] | home, keys[20], 2'b0, minus, numbers[3:1], 1'b0, comma,
+	keys[35], keys[24], 2'b0, times, numbers[6:4], 1'b0, period,
 	keys[17] | f1, keys[19], 2'b0, divide, numbers[9:7], 1'b0, keys[22]
 };
 wire [39:0] math_matrix = {
@@ -116,10 +128,10 @@ wire [39:0] math_matrix = {
 	2'b0, math_keys[2], math_keys[12], math_keys[22],
 	math_keys[33], math_keys[4], math_keys[14], math_keys[24], math_keys[32]
 };
-assign pressed = math_mode ? math_keys : {combined[29:0], combined[44:35]};
+assign pressed = math_mode ? math_keys : pad_keys | (spanish ? spanish_keys : spell_keys);
 assign wake = pressed[9];
-wire [4:0] vss = math_mode ? 5'd0 : combined[44:40];
-wire [39:0] matrix = math_mode ? math_matrix : combined[39:0];
+wire [4:0] vss = math_mode ? 5'd0 : pressed[9:5];
+wire [39:0] matrix = math_mode ? math_matrix : {pressed[4:0], 5'b0, pressed[39:10]};
 reg [4:0] selected;
 integer i;
 always @* begin

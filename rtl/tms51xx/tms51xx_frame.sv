@@ -5,6 +5,7 @@
 // the interpolated value. PC12 supplies the extra sample in each period.
 module tms51xx_frame (
 	input        clk, reset, tick,
+	input tms51xx_pkg::chip_t chip,
 	input  [4:0] t,
 	input        speak, slow, data_bit,
 	output       read_bit, talk_status,
@@ -33,7 +34,14 @@ assign talk_status = enabled || active;
 assign code = last_pc ? 5'd0 : codes[pc];
 assign clear_params = first;
 assign unvoiced = old_uv;
-assign inhibit = (old_uv != uv) || (old_silence && !silence);
+
+// TMC0281 approximation from MAME's INTERP BUG1 note. An inhibited
+// transition into unvoiced speech can carry over into the first silent
+// frame. TMC0281D and the later CD2801 let the energy decay normally.
+reg previous_inhibit;
+wire hold_silence = chip == tms51xx_pkg::TMC0281 && previous_inhibit &&
+                    old_uv && !old_silence && silence;
+assign inhibit = (old_uv != uv) || (old_silence && !silence) || hold_silence;
 assign pitch_zero = ip == 7 && last_pc && inhibit;
 
 // The repeat flag and pitch share a six-bit transfer. Each bit occupies
@@ -57,6 +65,7 @@ always @(posedge clk) begin
 		slow_mode <= 0;
 		first <= 1;
 		old_silence <= 1;
+		previous_inhibit <= 0;
 		old_uv <= 1;
 		silence <= 1;
 		stop <= 0;
@@ -78,6 +87,7 @@ always @(posedge clk) begin
 		if (boundary) begin
 			active <= enabled;
 			first <= !active || !enabled;
+			previous_inhibit <= active && inhibit;
 			old_silence <= !active || silence;
 			old_uv <= !active || uv;
 		end

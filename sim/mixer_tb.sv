@@ -14,7 +14,7 @@ reg [7:0] panel [0:71879];
 grillo_video dut (
 	.panel_download(download), .panel_clear(1'b0),
 	.io_wr(download), .io_addr(addr), .io_data(data),
-	.eight_digits(1'b0), .read_mode(1'b0),
+	.eight_digits(1'b0), .read_mode(1'b0), .spanish(1'b0),
 	.clk(clk), .scandouble(doubled), .hoffset(hoffset), .voffset(voffset),
 	.digits(144'h0000_00f7_0000_0309_1430_0309_20f3_0039_00ed),
 	.focus(6'd1), .pressed(40'd0), .gamma_bus(gamma_bus),

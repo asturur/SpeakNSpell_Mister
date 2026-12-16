@@ -3,7 +3,8 @@
 // K10..K1 circulate twice per sample. Energy replaces K10 at T11.
 // A single signed interpolator serves energy, pitch and all ten taps.
 module tms51xx_interp (
-	input              clk, reset, tick, tmc0281,
+	input              clk, reset, tick,
+	input tms51xx_pkg::chip_t chip,
 	input        [4:0] t,
 	input        [2:0] ip,
 	input        [3:0] pc,
@@ -40,9 +41,9 @@ always @(posedge clk) begin
 		stack[9] <= tap;
 		if (t == 17 && !write_cycle) begin
 			case (pc)
-				0: target <= {2'b0, tms51xx_pkg::energy_tab(tmc0281, code[3:0])};
+				0: target <= {2'b0, tms51xx_pkg::energy_tab(chip, code[3:0])};
 				1: target <= {2'b0, tms51xx_pkg::pitch_tab(code)};
-				default: target <= tms51xx_pkg::k_tab(tmc0281, pc - 4'd2, code);
+				default: target <= tms51xx_pkg::k_tab(chip, pc - 4'd2, code);
 			endcase
 		end
 		if (transfer) begin
