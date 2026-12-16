@@ -1,6 +1,6 @@
 # Il Grillo Parlante reference library
 
-See the [installation](../docs/insstallation.md) and [simulation](../docs/simulation.md) guides. Start with the [Italian board](datamath/GrilloParlante.htm), the [controller pinout](datamath/TMC0270.htm) and the [chip reuse notes](CHIPS.md). The notes include ROM checksums, simulation commands and unresolved hardware questions.
+See the [installation](../docs/insstallation.md) and [simulation](../docs/simulation.md) guides. Start with the [Italian board](datamath/GrilloParlante.htm), the [controller pinout](datamath/TMC0270.htm) and the [chip notes](CHIPS.md). The notes include ROM checksums, simulation commands and unresolved hardware questions.
 
 The third-party scans and museum pages live locally under `doc/` and are excluded from Git. The source links below also work from a fresh checkout. Page numbers refer to PDF pages, counting the cover as page 1.
 
@@ -27,11 +27,11 @@ The third-party scans and museum pages live locally under `doc/` and are exclude
 | [MOS integrated circuits for voice synthesis](manuals/TMS5100.pdf) | Overview of the speech processor, memory interface and LPC format | [TI via Adafruit](https://cdn-learn.adafruit.com/assets/assets/000/077/131/original/TMS5100_Datasheet.pdf) |
 | [Speech chip catalogue](datamath/Speech_IC.htm) | TI part numbers and chip families | [Datamath](https://www.datamath.org/Speech_IC.htm) |
 
-The TMS 5100 material is useful for the speech interface. Check CD2801-specific tables against the [MAME reference](https://sources.debian.org/src/mame/0.289%2Bdfsg1-1/src/devices/sound/tms5110r.hxx) before comparing audio.
+Use the TI manuals for command timing and the [TI patent table checks](CHIPS.md#evidence-for-the-speech-model) for the internal speech parameters.
 
 ## Speech silicon
 
-See [CD2801 evidence and RTL checks](CHIPS.md#evidence-for-the-speech-model) for the table comparison and multiplier experiment. The TMC0270 photographs above show the controller. These references cover the speech processor.
+See [Speech tables and RTL checks](CHIPS.md#evidence-for-the-speech-model) for the table comparison and multiplier experiment. The TMC0270 photographs above show the controller. These references cover the speech processor.
 
 | Reference | What it shows |
 | --- | --- |
@@ -45,6 +45,8 @@ See [CD2801 evidence and RTL checks](CHIPS.md#evidence-for-the-speech-model) for
 | --- | --- | --- |
 | [US 4,073,006](patents/US4073006A.pdf) | Calculator CPU control and branch decoding | [Google Patents](https://patents.google.com/patent/US4073006A/en) |
 | [US 4,189,779](patents/US4189779A.pdf) | Early Speak & Spell architecture, speech interpolation and memory control. The firmware listing predates the Italian version. | [Google Patents](https://patents.google.com/patent/US4189779A/en) |
+| [GB 2,076,205](patents/GB2076205A.pdf#page=78) | Early parameter and chirp tables on pages 78 and 80 | [Google Patents](https://patents.google.com/patent/GB2076205A/en) |
+| [US 4,331,836](patents/US4331836A.pdf#page=73) | Speech synthesizer Table VI on pages 73–74 resolves three differences in the British printing | [Google Patents](https://patents.google.com/patent/US4331836A/en) |
 | [US 4,335,277](patents/US4335277A.pdf) | Related speech interface used as a reference by Mega99's TMS5200 implementation | [Google Patents](https://patents.google.com/patent/US4335277A/en) |
 | [US 4,403,965](patents/US4403965A.pdf) | Multiplier on page 66, parameter table on page 72 and chirp on page 73 | [Google Patents](https://patents.google.com/patent/US4403965A/en) |
 

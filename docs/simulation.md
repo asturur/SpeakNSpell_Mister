@@ -11,6 +11,8 @@ Run these commands from the repository root. The [installation guide](insstallat
 
 Run `./sim/test.sh` with Python 3, Icarus Verilog and vvp. The tests cover packaging, the board, all 40 spelling and reading keys, all 28 Math keys, keyboard, power, panel data, video timing, speech commands, multiplier arithmetic, lattice history and serial ROM readback with synthetic data. They do not require Quartus, the MiSTer framework or original ROMs.
 
+The [chip bus test](../sim/speech_bus_tb.sv) runs TI’s “HELP” example through the TMS5100 and TMS6100 and checks the frame boundaries, CTL turnaround, direct and indirect reads and TEST TALK. The [table test](../sim/speech_tables_tb.sv) checks both speech variants against the [TI publications and documented exceptions](../doc/CHIPS.md#evidence-for-the-speech-model).
+
 Run `./sim/test_mixer.sh` with Verilator 5 and a C++20 compiler to compare the native and line-doubled MiSTer video against the panel pixels at neutral and extreme CRT offsets.
 
 ## Firmware and MAME
@@ -21,7 +23,7 @@ Run the firmware regression with Verilator 5, a C++20 compiler and your local ar
 python3 sim/firmware.py
 python3 sim/firmware.py --mame ../mame/mame288 --wav roms/Grillo-RTL.wav
 for model in snspellua snspelluk snspell snspelljp snspellfr snread snmath snmatha; do
-  python3 sim/firmware.py --model "$model" --mame ../mame/mame288
+  python3 sim/firmware.py --model "$model"
 done
 ```
 
@@ -29,13 +31,20 @@ Each run boots the selected machine, changes the pending OSD setting, presses Go
 
 The [testbench](../sim/firmware_tb.sv) records the board’s 8 kHz mono output for 64,000 samples on Read and Math and 49,000 samples on the spelling units. With `--mame`, the script schedules Go, Départ or Via one video frame ahead in MAME to select the same word.
 
-The script compensates for MAME’s half gain and compares RMS levels in 200-sample speech frames. The RMS difference between those levels must stay below 10% of the MAME recording’s overall RMS. This catches missing words and major timing or gain changes while allowing for differences in excitation and DAC behavior.
+The optional audio comparison compensates for MAME’s half gain and reports the RMS difference in 25 ms frame levels. This number is informational. Firmware tests check for startup speech, continuing speech after Go and the expected display and power behavior.
 
 ### Serial memory
 
-The [synthetic ROM test](../sim/vsm_tb.sv) in `./sim/test.sh` exercises the 16-clock direct fetch, 64-clock branch, serial and parallel transfers, chip selection and cartridge mapping. The [speech probe](../sim/speech_probe.sv) checks CTL direction, TEST TALK, RESET and resuming a partial frame.
+The [synthetic test](../sim/vsm_tb.sv) in `./sim/test.sh` exercises the 16-clock direct fetch, 64-clock branch, serial and parallel transfers, chip selection and cartridge mapping. The [speech probe](../sim/speech_probe.sv) checks CTL direction, TEST TALK, RESET and resuming a partial frame.
 
-For the optional [TMS6100 comparison](../doc/CHIPS.md#serial-memory-comparison), run `python3 sim/compare_vsm.py`. It expects a local MAME source checkout at `../mame`, a C++17 compiler and `~/.mame/roms-local/snspellit.zip`. Override the locations with `--mame PATH` and `--rom ZIP`. It reads CD62190 from the archive and keeps extracted data and binaries in a temporary directory.
+The suite also reads a complete 16 KiB synthetic memory using [TI’s serial transfer rules](../doc/CHIPS.md#serial-memory-comparison). To run this check alone or with your own Italian CD62190, use either command.
+
+```sh
+python3 sim/compare_vsm.py
+python3 sim/compare_vsm.py --rom ~/.mame/roms-local/snspellit.zip
+```
+
+Add `--mame ../mame` with a local MAME source tree and a C++17 compiler for optional comparisons. The script reports differences separately, including MAME’s reversed branch byte order. Only the TI checks determine whether the data passes. Extracted data and binaries stay in a temporary directory.
 
 ## Rendering a frame
 

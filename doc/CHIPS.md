@@ -1,6 +1,12 @@
-# Chip reuse for Il Grillo Parlante
+# Il Grillo Parlante hardware
 
 [Datamath’s board inventory](https://www.datamath.org/Speech/GrilloParlante.htm) gives the physical part numbers. [MAME’s Italian set](https://github.com/mamedev/mame/blob/master/src/mame/ti/snspell.cpp) supplies the ROM identities and a behavioral reference. The FPGA implements the controller, synthesizer and serial memory separately.
+
+## What the tests establish
+
+The TMS5100-family synthesizer and TMS6100 pass the digital command sequences and timing checks listed below at the handheld’s nominal clock. The [TI data manuals](README.md#chip-manuals-and-diagrams) define the external interface. Where the manuals omit internal details, the tests use the cited TI patent tables and diagrams. MAME comparisons are optional diagnostics.
+
+The tests cover the handheld interfaces. They do not establish conformance for every pin, oscillator phase, mask revision or analog output. The FPGA supplies the clocks, omits factory test pins and sends digital audio to MiSTer. The TMS0270 controller has its own [implementation limits](#cd2702-controller).
 
 ## TMS6100 serial voice memory
 
@@ -14,9 +20,9 @@ The speech processor drives M1, M0 and ADD on the rising ROM clock edge. The TMS
 
 ### Serial memory comparison
 
-[compare_vsm.py](../sim/compare_vsm.py) sends the same operations to the local [MAME TMS6100 command handler](https://github.com/mamedev/mame/blob/master/src/devices/machine/tms6100.cpp) and the [RTL testbench](../sim/vsm_compare_tb.sv). Nine cases compare all 131,072 bits of the Italian CD62190, empty banks, partial address loads, unused address bits and an ignored mid-byte branch with MAME. MAME interprets pointers low byte first. Seven separate branch cases calculate the target directly from the ROM using TI’s high-byte-first order.
+[compare_vsm.py](../sim/compare_vsm.py) checks the [RTL testbench](../sim/vsm_compare_tb.sv) against the contents of a 16 KiB test memory. It computes the expected 131,072 bits in least-significant-bit-first order and checks unpopulated banks and unused address bits. Four cases issue READ & BRANCH after a load. Three more issue it after a complete byte. The expected target always uses TI’s high-byte-first order. The optional [MAME comparison](../docs/simulation.md#serial-memory) uses the opposite byte order. It also reports behavior for partial address loads and a mid-byte branch, which the manual does not specify.
 
-The [board test](../sim/vsm_tb.sv) checks power-up, held strobes, clock edges, parallel reads, both external select modes, bank carry, a branch across the cartridge boundary, reset and module ejection. The tests use the documented clock intervals. Timing and partial loads still need verification on a physical device.
+The [board test](../sim/vsm_tb.sv) checks power-up, held strobes, clock edges, all 32,768 nibbles of a parallel bank, both external select modes, bank carry, a branch across the cartridge boundary, reset and module ejection. The tests use the documented clock intervals. Timing and partial loads still need verification on a physical device.
 
 ## TMC0281 and CD2801 speech
 
@@ -37,17 +43,16 @@ The board supplies 640 kHz enables. Four enables form a 6.25 µs T period. Twent
 
 ### Evidence for the speech model
 
-The [TI TMS5100 manual, PDF pages 4–5](manuals/TMS5100-data-manual.pdf#page=4) provides a family-level check. At normal speed one 25 ms frame contains 200 samples at 8 kHz, split into eight 25-sample interpolation periods. A full voiced frame takes 49 bits, an unvoiced frame 28, a repeat 10 and silence or stop 4. The [chip bus test](../sim/speech_bus_tb.sv) drives the manual’s readback and talk sequences through both chips. It reconstructs “HELP” from [TI Table V](patents/US4189779A.pdf#page=73) using the serial order in section 2.1. The ten-bit frames in the printed example put pitch before repeat. The test sends repeat first, checks the bit count after each frame and expects 538 bits over 25 frames, or 5,000 active samples. The manual describes an eight-bit speaker DAC.
+The [TI TMS5100 manual, PDF pages 4–5](manuals/TMS5100-data-manual.pdf#page=4) provides a family-level check. At normal speed one 25 ms frame contains 200 samples at 8 kHz, split into eight 25-sample interpolation periods. A full voiced frame takes 49 bits, an unvoiced frame 28, a repeat 10 and silence or stop 4. The [chip bus test](../sim/speech_bus_tb.sv) drives the manual’s readback and talk sequences through both chips. It reconstructs “HELP” from [TI Table V](patents/US4189779A.pdf#page=73) using the serial order in section 2.1. The ten-bit frames in the printed example put pitch before repeat. The test sends repeat first, checks each decoded field and the bit count after each frame and expects 538 bits over 25 frames, or 5,000 active samples. The manual describes an eight-bit speaker DAC.
 
-[US 4,403,965, Tables III and V](patents/US4403965A.pdf#page=72) give independent checks on the CD2801 lookup functions in [tms51xx_pkg.sv](../rtl/tms51xx/tms51xx_pkg.sv). Comparing the printed hexadecimal values with the RTL gave these results.
+The data manual defines the field widths and frame timing. The [table test](../sim/speech_tables_tb.sv) checks the lookup functions against the following TI publications. All code numbers and values below are hexadecimal. Each variant has 16 energy, 32 pitch, 168 reflection and 41 chirp entries. Both use the same eight interpolation divisors. The chirp values come from the function column before storage inversion.
 
-| Values compared | Matches | Notes |
-| --- | ---: | --- |
-| Energy and pitch | 48/48 | 16 energy and 32 pitch entries |
-| Reflection coefficients | 168/168 | K9 at index 3 follows the printed 0x3ED (−19), also found in [TI’s arithmetic learning aid patent](https://patents.google.com/patent/US4946391A/en). [MAME’s CD2801 notes](https://sources.debian.org/src/mame/0.289%2Bdfsg1-1/src/devices/sound/tms5110r.hxx) report 0x3E0 (−32) for the silicon. This choice targets the published table. |
-| Chirp | 41/41 | Compared addresses 0 through 40 against the function column. The stored ROM column is complemented. |
+| Model | Primary source | Interpretation |
+| --- | --- | --- |
+| CD2801 | [US 4,403,965, Tables I, III and V](https://patents.google.com/patent/US4403965A/en) | K9 code `03` uses `3ED` (−19), also printed in [TI’s arithmetic learning aid patent](https://patents.google.com/patent/US4946391A/en). [MAME’s CD2801 notes](https://sources.debian.org/src/mame/0.289%2Bdfsg1-1/src/devices/sound/tms5110r.hxx) report `3E0` (−32) for the silicon. |
+| TMC0281 | [GB 2,076,205, Tables IV, VI and VIII](https://patents.google.com/patent/GB2076205A/en) | K1 code `1F` uses `1E2` and K7 code `0D` uses `118`. Both appear in [US 4,189,779](patents/US4189779A.pdf#page=74) and [US 4,331,836](https://patents.google.com/patent/US4331836A/en) as well. |
 
-The manual specifies field widths and timing. It does not list every coefficient. The shifts agree with [TI Table I](patents/US4403965A.pdf#page=71). The 41 printed TMC0281 chirp entries match [TI Table VIII](patents/US4189779A.pdf#page=74). That earlier patent also has coefficient discrepancies. For example, Table VI prints K1(0) as 0x208 where the RTL and MAME use 0x20B.
+The early tables disagree in several places. The British scan gives all ten coefficients in range, whereas [US 4,189,779, Table VI](patents/US4189779A.pdf#page=74) includes values such as `1754` that cannot fit ten bits. Three entries use [US 4,331,836, Table VI](patents/US4331836A.pdf#page=73) in place of the British printing. K2 code `15` uses `136` as in US 4,189,779, avoiding a duplicate `11E`. Pitch codes `17` and `1A` use `06B` and `07B` as in US 4,403,965. These are documented choices between published designs. The patents do not establish which mask TI shipped in a specific unit.
 
 [US 4,189,779, PDF page 64](patents/US4189779A.pdf#page=64) describes the pitch and energy latches that inhibit interpolation and gate 237 that requests zeroing K5–K10 during unvoiced frames. The [speech probe](../sim/speech_probe.sv) checks that K5–K10 clear after voiced → silence → unvoiced frames. [MAME’s notes](https://sources.debian.org/src/mame/0.289%2Bdfsg1-1/src/devices/sound/tms5110r.hxx) distinguish early and late CD2801 behavior. The [available images](README.md#speech-silicon) do not establish which behavior the Italian board has.
 
@@ -86,7 +91,7 @@ The [TMC0270](https://www.datamath.org/Chips/TMC0270.htm) is modeled by MAME as 
 
 The [Datamath pinout](datamath/TMC0270.htm) identifies pins 10, 11, 13 and 14 as the shared segment and CTL2, CTL1, CTL4 and CTL8 lines respectively. Pin 12 carries PDC during speech access. Use pin 36 for speech chip select, pin 37 for power down and pin 26 for the incoming clock. Treat the two filament pins separately from the VFD grid selects.
 
-The family page gives 350 kHz as typical. Keep the 320 kHz CPU enable for comparison with MAME's Italian machine, which divides the 640 kHz speech clock by two. Datamath lists TMC0281 in the family table, while its [Italian board record](datamath/GrilloParlante.htm) and MAME identify CD2801. Use the board-specific identification for speech tables.
+The family page gives 350 kHz as typical. The core divides the 640 kHz speech clock by two for a 320 kHz CPU enable. Datamath lists TMC0281 in the family table, while its [Italian board record](datamath/GrilloParlante.htm) and MAME identify CD2801. Use the board-specific identification for speech tables.
 
 [Avalon’s AS1x00](https://github.com/AvalonSemiconductors/mpw-8-as1x00/blob/19a0d3a2ca1c652d943e9cda8919fb21c9a5763f/verilog/rtl/tms1x00.v) has a programmable PLA and six-cycle sequencing. Like [Michael Kohn’s TMS1100](https://github.com/mikeakohn/tms1000_fpga/blob/main/src/tms1100.v) and the [Microtronic TMS1600](https://github.com/lambdamikel/Microtronic_MiSTer/blob/main/rtl/tms1600.v), it has eight-bit instructions and a six-bit page counter. A ROM swap alone cannot run CD2702 code.
 
@@ -115,7 +120,9 @@ The family page gives 350 kHz as typical. Keep the 320 kHz CPU enable for compar
 
 ### Cyclone V synthesis
 
-Yosys 0.71 mapped the current `grillo` module to 1,318 flip-flops, 56 M10K blocks, 20 MLABs and no DSP multipliers. The voice memory uses 48 of the M10Ks. These figures exclude video and the MiSTer framework. Quartus fitting and timing remain unverified for this revision.
+Yosys 0.71 mapped the current `grillo` module to 1,318 flip-flops, 56 M10K blocks, 20 MLABs and no DSP multipliers. The voice memory uses 48 of the M10Ks. These figures exclude video and the MiSTer framework.
+
+The [hosted Quartus 17.0.2 build of `2fff8c6`](https://github.com/asturur/SpeakNSpell_Mister/actions/runs/49763744859) with seed 1 used 9,762 of 41,910 ALMs and 1,420,510 of 5,662,720 block memory bits for the full system. Worst setup slack was +0.446 ns and worst hold slack was +0.243 ns. Quartus reported width warnings for unsized constants in the frame and lookup code. The table test checks the resulting ten-bit encodings.
 
 #### Historical estimates for the Italian core
 

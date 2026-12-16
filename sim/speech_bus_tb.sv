@@ -11,7 +11,12 @@ wire signed [15:0] audio;
 reg [7:0] q;
 reg [7:0] memory [0:127];
 always #1 clk = ~clk;
-always @(posedge clk) if (rd) q <= memory[address[6:0]];
+always @(posedge clk) begin
+	if (rd) begin
+		if (address >= 128) $fatal(1, "unexpected ROM address %h", address);
+		q <= memory[address[6:0]];
+	end
+end
 
 tms51xx speech (
 	.clk(clk), .reset(reset), .ce(1'b1), .tmc0281(1'b1),
@@ -29,6 +34,7 @@ tms6100 memory_chip (
 );
 
 integer ends [0:24];
+reg [48:0] expected [0:24];
 integer length = 0, count = 0;
 task append_frame(input integer size, input [48:0] frame);
 	integer i;
@@ -37,6 +43,7 @@ task append_frame(input integer size, input [48:0] frame);
 			memory[length/8][length%8] = frame[i];
 			length = length + 1;
 		end
+		expected[count] = frame;
 		ends[count] = length;
 		count = count + 1;
 	end
@@ -86,7 +93,17 @@ task read_nibble(input [3:0] expected);
 	end
 endtask
 
+// Reassemble the fields actually captured by the chip, including the
+// repeat flag stored separately from the five pitch bits.
+wire [48:0] decoded = {
+	speech.frame.codes[0][3:0], speech.frame.repeat_frame, speech.frame.codes[1],
+	speech.frame.codes[2], speech.frame.codes[3],
+	speech.frame.codes[4][3:0], speech.frame.codes[5][3:0],
+	speech.frame.codes[6][3:0], speech.frame.codes[7][3:0], speech.frame.codes[8][3:0],
+	speech.frame.codes[9][2:0], speech.frame.codes[10][2:0], speech.frame.codes[11][2:0]
+};
 integer bits = 0, frames = 0, samples = 0, last_sample, voiced = 0;
+integer frame_start = 0;
 always @(posedge clk) begin
 	if (!reset && fall && m0 && speech.frame_read) bits = bits + 1;
 	if (!reset && sample_ce && speech.active) begin
@@ -95,6 +112,9 @@ always @(posedge clk) begin
 		if (speech.ip == 1 && speech.pc == 0 && !speech.write_cycle) begin
 			if (frames >= count || bits !== ends[frames])
 				$fatal(1, "frame %d got %d bits expected %d", frames, bits, ends[frames]);
+			if ((decoded >> (49 - (bits - frame_start))) !== expected[frames])
+				$fatal(1, "decoded HELP fields in frame %0d", frames);
+			frame_start = bits;
 			if (frames != 0 && samples - last_sample != 200) $fatal(1, "cadence");
 			last_sample = samples;
 			frames = frames + 1;
@@ -142,11 +162,15 @@ initial begin
 	send(0);
 	send(8);
 	repeat (56) @(negedge clk);
-	load(100, 0);
-	read_nibble(5);
-	read_nibble(12);
-	read_nibble(14);
-	read_nibble(9);
+	// Exercise all four alignments of PDC to the ROM clock.
+	repeat (4) begin
+		@(negedge clk);
+		load(100, 0);
+		read_nibble(5);
+		read_nibble(12);
+		read_nibble(14);
+		read_nibble(9);
+	end
 
 	load(96, 1);
 	read_nibble(5);

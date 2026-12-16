@@ -20,7 +20,7 @@ wire [3:0] parallel, parallel_oe, xor_oe;
 wire [17:0] parallel_addr;
 wire parallel_read;
 reg [7:0] q;
-always @(posedge clk) if (parallel_read) q <= parallel_addr[7:0];
+always @(posedge clk) if (parallel_read) q <= parallel_addr[7:0] ^ {2'b0, parallel_addr[13:8]};
 
 tms6100 #(.FOUR_BIT(1), .EXTERNAL_CS(1)) parallel_rom (
 	.clk(clk), .reset(reset || download), .rise(rise), .fall(fall),
@@ -129,6 +129,22 @@ task read_byte(input [19:0] start, input [7:0] expected);
 	end
 endtask
 
+task check_parallel_bank;
+	integer i;
+	reg [7:0] value;
+	begin
+		seek(0, 0);
+		for (i = 0; i < 16384; i = i+1) begin
+			value = i[7:0] ^ {2'b0, i[13:8]};
+			check_nibble(value[3:0]);
+			check_nibble(value[7:4]);
+		end
+		slot(TB);
+		slot(IDLE);
+		if (parallel_oe !== 0) $fatal(1,"parallel output past end of bank");
+	end
+endtask
+
 initial begin
 	#10 reset = 0;
 	two_banks = 1;
@@ -150,6 +166,7 @@ initial begin
 	check_nibble(4'ha);
 	check_nibble(4'h0);
 	check_nibble(4'hb);
+	check_parallel_bank();
 	seek('h20000, 0);
 	slot(TB);
 	slot(IDLE);
@@ -215,7 +232,7 @@ initial begin
 	read_byte('h8000, 'hff);
 	load(1, 1);
 	read_byte('h8000, 'ha5);
-	$display("PASS TMS6100 strobes, bank carry, branch, cartridge, reset and eject");
+	$display("PASS TMS6100 strobes, 32768 nibbles, bank carry, branch, cartridge, reset and eject");
 	$finish;
 end
 initial #10000000 $fatal(1, "VSM timeout");
