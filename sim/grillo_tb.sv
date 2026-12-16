@@ -34,17 +34,26 @@ task tap(input [8:0] code);
 	end
 endtask
 
-integer speech = 0, cpu = 0, rom = 0;
+integer speech = 0, cpu = 0, rom = 0, ms = 0, gap = 0;
 initial begin
 	repeat (5) @(negedge clk);
 	reset = 0;
-	repeat (1250) begin
+	repeat (80000) begin
 		@(negedge clk);
+		gap = gap + 1;
+		if (dut.ce_640k) begin
+			if (gap < 41 || gap > 42) $fatal(1, "speech tick spacing %d", gap);
+			gap = 0;
+		end
+		if (dut.ce_320k !== (dut.ce_640k && speech % 2 == 1) ||
+		    dut.ce_160k !== (dut.ce_640k && speech % 4 == 3))
+			$fatal(1, "divider phase at speech tick %d", speech);
+		ms = ms + dut.ms_tick;
 		speech = speech + dut.ce_640k;
 		cpu = cpu + dut.ce_320k;
 		rom = rom + dut.ce_160k;
 	end
-	if (speech !== 40 || cpu !== 20 || rom !== 10) $fatal(1, "clock enables");
+	if (speech !== 1920 || cpu !== 960 || rom !== 480 || ms !== 3) $fatal(1, "clock enables");
 	check_status(LOAD_ROM);
 	tap(9'h01c); // A
 	tap(9'h006); // Off

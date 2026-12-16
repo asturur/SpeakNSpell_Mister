@@ -1,5 +1,4 @@
-// The 20 MHz MiSTer PLL drives all logic. Four 640 kHz ticks per 125
-// clocks also give two TMS0270 ticks and one TMS6100 tick.
+// The board and video share the 26 2/3 MHz PLL output.
 module grillo (
 	input          clk,
 	input          reset,
@@ -18,14 +17,20 @@ module grillo (
 	output reg     powered
 );
 
+// Three speech ticks per 125 clocks. Divide those enables by two
+// and four so CPU and voice memory ticks stay aligned with speech.
 reg [6:0] phase;
-always @(posedge clk)
+reg [1:0] divider;
+wire ce_640k = phase == 41 || phase == 82 || phase == 124;
+wire ce_320k = ce_640k && divider[0];
+wire ce_160k = ce_640k && divider == 3;
+
+always @(posedge clk) begin
 	if (reset || phase == 124) phase <= 0;
 	else phase <= phase + 1'b1;
-
-wire ce_640k = phase == 30 || phase == 61 || phase == 92 || phase == 124;
-wire ce_320k = phase == 61 || phase == 124;
-wire ce_160k = phase == 124;
+	if (reset) divider <= 0;
+	else if (ce_640k) divider <= divider + 1'b1;
+end
 
 wire [15:0] r, o;
 wire [4:0] k;

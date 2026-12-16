@@ -74,13 +74,18 @@ task load;
 	end
 endtask
 
+// The common PLL supplies 80,000 clocks every three milliseconds.
+function automatic integer clocks_ms(input integer ms);
+	clocks_ms = (80000 * ms + 1) / 3;
+endfunction
+
 task select_key(input [5:0] expected);
 	begin
 		if (focus !== expected) $fatal(1, "pad focus %d, expected %d", focus, expected);
 		pad = 8'h10;
-		repeat (2000000) @(negedge clk);
+		repeat (clocks_ms(100)) @(negedge clk);
 		pad = 0;
-		repeat (2000000) @(negedge clk);
+		repeat (clocks_ms(100)) @(negedge clk);
 	end
 endtask
 
@@ -88,9 +93,9 @@ task press(input [8:0] code);
 	begin
 		ps2 = {~ps2[10], 1'b1, code};
 		// Read scans Off slowly during Word Zap. Hold through a complete scan.
-		repeat (reading ? 5000000 : 2000000) @(negedge clk);
+		repeat (clocks_ms(reading ? 250 : 100)) @(negedge clk);
 		ps2 = {~ps2[10], 1'b0, code};
-		repeat (2000000) @(negedge clk);
+		repeat (clocks_ms(100)) @(negedge clk);
 	end
 endtask
 
@@ -150,12 +155,12 @@ initial begin
 	press(9'h006); // Stop
 	if (powered || digits !== 0 || audio !== 0) $fatal(1, "Off power=%b display=%h audio=%d", powered, digits, audio);
 	select_key(9); // Power on
-	if (reading) repeat (20000000) @(negedge clk);
+	if (reading) repeat (clocks_ms(1000)) @(negedge clk);
 	if (!powered || visible !== prompt) $fatal(1, "power on %h", digits);
 	reset = 1;
 	repeat (8) @(negedge clk);
 	reset = 0;
-	repeat (reading ? 24000000 : 4000000) @(negedge clk);
+	repeat (clocks_ms(reading ? 1200 : 200)) @(negedge clk);
 	if (visible !== prompt) $fatal(1, "OSD reset");
 	$display("PASS machine selection, boot, start, %0d speech frames, PS/2 power off, pad wake and reset", frames);
 	$finish;

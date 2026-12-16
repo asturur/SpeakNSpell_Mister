@@ -1,10 +1,10 @@
-// 320 x 224 at 40 MHz / (6 * 424 * 262) = 60.01 Hz.
+// 320 x 224 at (80/3 MHz) / (4 * 424 * 262) = 60.01 Hz.
 // The MiSTer video mixer handles forced line doubling.
 module vfd_video (
 	input          clk,
 	input  [143:0] digits,
 	input          eight_digits, read_mode,
-	input          io_clk, panel_download, panel_clear, io_wr,
+	input          panel_download, panel_clear, io_wr,
 	input   [26:0] io_addr,
 	input    [7:0] io_data,
 	input    [5:0] focus,
@@ -26,7 +26,7 @@ localparam [8:0] KEY_END = KEY_X + 9'd10*KEY_W;
 localparam [8:0] PITCH_Y = {4'd0, KEY_H};
 localparam [8:0] ROW1 = KEY_Y + PITCH_Y, ROW2 = ROW1 + PITCH_Y, ROW3 = ROW2 + PITCH_Y;
 
-reg [2:0] phase = 0;
+reg [1:0] phase = 0;
 reg [8:0] h = 0, y = 0;
 wire tick = phase == 0;
 wire hb = h >= 320;
@@ -42,7 +42,7 @@ reg [5:0] cursor;
 reg [39:0] down;
 reg [143:0] grids;
 always @(posedge clk) begin
-	phase <= phase == 5 ? 3'd0 : phase + 1'b1;
+	phase <= phase + 1'b1;
 	if (tick) begin
 		if (h == 0 && y == 0) begin
 			eight_grids <= eight_digits;
@@ -92,11 +92,18 @@ wire [11:0] stencil_addr = glass ? (eight_grids ? 12'd1200 : reading ? 12'd2400 
 wire panel_enabled, panel_cap;
 wire [23:0] panel_rgb;
 wire [16:0] pixel_addr = active ? y*17'd320 + {8'd0, h} : 0;
-panel_rom artwork (
-	.io_clk(io_clk), .download(panel_download), .clear(panel_clear), .wr(io_wr),
-	.addr(io_addr), .data(io_data), .clk(clk), .pixel_addr(pixel_addr),
-	.frame_start(tick && h == 0 && y == 0),
-	.enabled(panel_enabled), .cap(panel_cap), .rgb(panel_rgb)
+panel_rom artwork(
+    .download    ( panel_download           ),
+    .clear       ( panel_clear              ),
+    .wr          ( io_wr                    ),
+    .addr        ( io_addr                  ),
+    .data        ( io_data                  ),
+    .clk         ( clk                      ),
+    .pixel_addr  ( pixel_addr               ),
+    .frame_start ( tick && h == 0 && y == 0 ),
+    .enabled     ( panel_enabled            ),
+    .cap         ( panel_cap                ),
+    .rgb         ( panel_rgb                )
 );
 
 wire keypad = h >= KEY_X && h < KEY_END && y >= KEY_Y && y < ROW3+PITCH_Y;

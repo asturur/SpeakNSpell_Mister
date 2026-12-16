@@ -1,7 +1,6 @@
-// MiSTer slot 3 writes the panel on io_clk. The video port returns the
+// MiSTer slot 3 writes the panel. The video port returns the
 // key mask after one clock and the corresponding RGB after two.
 module panel_rom (
-	input          io_clk,
 	input          download, clear, wr,
 	input   [26:0] addr,
 	input    [7:0] data,
@@ -26,7 +25,7 @@ reg [1:0] channel = 0;
 reg [5:0] entry = 0;
 reg loading = 0, bad = 0, valid = 0;
 
-always @(posedge io_clk) begin
+always @(posedge clk) begin
 	loading <= download;
 	if (download || clear) valid <= 0;
 	else if (loading)
@@ -52,16 +51,13 @@ always @(posedge io_clk) begin
 end
 
 wire [16:0] offset = addr[16:0] - PIXELS[16:0];
-always @(posedge io_clk)
+always @(posedge clk)
 	if (download && wr && addr >= PIXELS && addr < TRAILER)
 		pixels[offset] <= data[6:0];
 
-reg ready_meta = 0, ready = 0;
 reg [6:0] pixel;
 always @(posedge clk) begin
-	ready_meta <= valid;
-	ready <= ready_meta;
-	if (!ready) enabled <= 0;
+	if (!valid || download || clear) enabled <= 0;
 	else if (frame_start) enabled <= 1;
 	pixel <= pixels[pixel_addr];
 	rgb <= palette[pixel[5:0]];

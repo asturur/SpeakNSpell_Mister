@@ -68,15 +68,14 @@ localparam CONF_STR = {
 	"V,v",`BUILD_DATE
 };
 
-wire clk_sys, clk_video;
+wire clk_sys;
 wire [21:0] gamma_bus;
 wire locked;
-pll pll (
-	.refclk(CLK_50M),
-	.rst(1'b0),
-	.outclk_0(clk_sys),
-	.outclk_1(clk_video),
-	.locked(locked)
+pll pll(
+    .refclk   ( CLK_50M ),
+    .rst      ( 1'b0    ),
+    .outclk_0 ( clk_sys ),
+    .locked   ( locked  )
 );
 
 wire forced_scandoubler;
@@ -124,10 +123,10 @@ grillo grillo (
 );
 
 grillo_video video (
-	.io_clk(clk_sys), .panel_download(ioctl_download && ioctl_index[7:0] == 3),
+	.panel_download(ioctl_download && ioctl_index[7:0] == 3),
 	.panel_clear(ioctl_download && ioctl_index[7:0] == 1),
 	.io_wr(ioctl_wr), .io_addr(ioctl_addr), .io_data(ioctl_dout),
-	.clk(clk_video), .scandouble(forced_scandoubler),
+	.clk(clk_sys), .scandouble(forced_scandoubler),
 	.hoffset(status[7:4]), .voffset(status[11:8]),
 	.gamma_bus(gamma_bus), .video_clk(CLK_VIDEO), .sl(VGA_SL),
 	.focus(focus), .pressed(pressed),

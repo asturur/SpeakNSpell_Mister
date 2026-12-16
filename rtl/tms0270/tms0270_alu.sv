@@ -64,7 +64,7 @@ wire store_a = m[19] || cme;
 wire [3:0] value = store_a ? a : m[4] ? ck : mem;
 wire [3:0] result = sbit ? value | ~ck : rbit ? value & ck : value;
 
-// Clear during the first fetch at the board's 20 MHz system clock.
+// Clear during the first instruction fetch.
 reg [7:0] clear_addr;
 always @(posedge clk) begin
 	if (reset) clear_addr <= 0;

@@ -12,7 +12,7 @@ reg [26:0] addr = 0;
 reg [7:0] data = 0;
 reg [7:0] panel [0:71879];
 grillo_video dut (
-	.io_clk(clk), .panel_download(download), .panel_clear(1'b0),
+	.panel_download(download), .panel_clear(1'b0),
 	.io_wr(download), .io_addr(addr), .io_data(data),
 	.eight_digits(1'b0), .read_mode(1'b0),
 	.clk(clk), .scandouble(doubled), .hoffset(hoffset), .voffset(voffset),
@@ -37,7 +37,7 @@ task automatic measure(input integer dx, dy, scale);
 		voffset = dy[3:0];
 		doubled = scale == 2;
 		// Allow two fields for JTFRAME's pulse measurements and polarity detection.
-		repeat (4*424*262*6) @(posedge clk);
+		repeat (4*424*262*4) @(posedge clk);
 		@(posedge vs);
 		@(posedge de);
 		x = 0;

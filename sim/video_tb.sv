@@ -8,12 +8,11 @@ reg [39:0] pressed = 40'b1 << 11;
 wire ce, hs, vs, hb, vb;
 wire [23:0] rgb;
 always #1 clk = ~clk;
-reg io_clk = 0, download = 0, clear = 0, wr = 0;
+reg download = 0, clear = 0, wr = 0;
 reg [26:0] addr;
 reg [7:0] data;
-always #2 io_clk = ~io_clk;
 vfd_video dut (
-	.io_clk(io_clk), .panel_download(download), .panel_clear(clear),
+	.panel_download(download), .panel_clear(clear),
 	.io_wr(wr), .io_addr(addr), .io_data(data),
 	.clk(clk), .digits(digits), .eight_digits(eight_digits), .read_mode(read_mode),
 	.focus(focus), .pressed(pressed),
@@ -38,6 +37,15 @@ always @(posedge clk) if (dut.tick && dut.active) begin
 		$fatal(1,"key layout at %d,%d",sx,sy);
 end
 
+integer clocks = 0;
+always @(posedge clk) begin
+	clocks = clocks + 1;
+	if (ce) begin
+		if (clocks != 4) $fatal(1, "pixel interval %d", clocks);
+		clocks = 0;
+	end
+end
+
 integer capture = 0;
 string path, panel_path;
 reg [7:0] bytes [0:71880];
@@ -47,17 +55,17 @@ task load_panel(input string filename);
 		fd = $fopen(filename, "rb");
 		if (!fd || $fread(bytes,fd) != 71880) $fatal(1,"bad panel file %s",filename);
 		$fclose(fd);
-		@(negedge io_clk);
+		@(negedge clk);
 		download = 1;
 		wr = 1;
 		for (i = 0; i < 71880; i = i+1) begin
 			addr = i;
 			data = bytes[i];
-			@(negedge io_clk);
+			@(negedge clk);
 		end
 		download = 0;
 		wr = 0;
-		repeat (3) @(negedge io_clk);
+		repeat (3) @(negedge clk);
 		if (!dut.artwork.valid) $fatal(1,"panel rejected");
 	end
 endtask
@@ -130,7 +138,7 @@ initial begin
 		wait (dut.y == 241);
 		wait (dut.y == 150);
 		clear = 1;
-		repeat (4) @(negedge io_clk);
+		repeat (4) @(negedge clk);
 		clear = 0;
 		if (dut.panel_enabled) $fatal(1, "firmware load retained panel");
 	end
