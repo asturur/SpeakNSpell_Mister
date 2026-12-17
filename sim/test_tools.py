@@ -44,7 +44,7 @@ class ReleaseTests(unittest.TestCase):
 
     def test_grillo_key_mask(self):
         # The panel mask replaces the original RTL key outlines.
-        pixels = (package.ROOT / "releases/Grillo.pnl").read_bytes()[196:-4]
+        pixels = (package.ROOT / "panels/Grillo.pnl").read_bytes()[196:-4]
         for y in range(224):
             for x in range(320):
                 dx, dy = (x - 15) % 29, (y - 99) % 26
@@ -59,7 +59,7 @@ class ReleaseTests(unittest.TestCase):
 
     def test_invalid_panel(self):
         panel = self.root / "test.pnl"
-        valid = (package.ROOT / "releases/Grillo.pnl").read_bytes()
+        valid = (package.ROOT / "panels/Grillo.pnl").read_bytes()
         panel.write_bytes(valid[:-1] + bytes([valid[-1] ^ 1]))
         with self.assertRaises(ValueError):
             prepare_sd.check_panel(panel)
@@ -133,7 +133,7 @@ class ReleaseTests(unittest.TestCase):
         games = self.root / "games/SpeakNSpell"
         self.assertEqual((games / "Grillo.bin").read_bytes(), b"test firmware")
         self.assertEqual(
-            (games / "Grillo.pnl").read_bytes(), (package.ROOT / "releases/Grillo.pnl").read_bytes()
+            (games / "Grillo.pnl").read_bytes(), (package.ROOT / "panels/Grillo.pnl").read_bytes()
         )
         self.assertEqual(len(list(games.iterdir())), 2)
 
@@ -162,3 +162,8 @@ class ReleaseTests(unittest.TestCase):
             self.assertEqual(sum(name.endswith(".mgl") for name in names), 14)
             self.assertEqual(sum(name.endswith(".pnl") for name in names), 8)
             self.assertFalse(any(name.endswith((".bin", ".vsm", ".zip", ".7z")) for name in names))
+            archive.extractall(self.root)
+        launchers = prepare_sd.read_launchers(self.root / "releases")
+        self.assertEqual(len(launchers), len(pack_rom.MODELS))
+        for _, panel in launchers.values():
+            self.assertEqual(panel.parent, self.root / "panels")

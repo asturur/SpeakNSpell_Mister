@@ -59,18 +59,18 @@ task check_panel(input string path);
 endtask
 
 initial begin
-	check_panel("releases/Speak1978.pnl");
-	load("releases/Speak1980.pnl", SIZE-1, -1, 0);
-	load("releases/Speak1980.pnl", SIZE, 0, 0);
-	load("releases/Speak1980.pnl", SIZE, 196, 1);
-	load("releases/Speak1980.pnl", SIZE, SIZE-1, 1);
-	check_panel("releases/Speak1980.pnl");
-	check_panel("releases/SpeakJapan.pnl");
-	check_panel("releases/SpeakSpain.pnl");
-	check_panel("releases/DicteeMagique.pnl");
-	check_panel("releases/SpeakNRead.pnl");
-	check_panel("releases/SpeakNMath.pnl");
-	check_panel("releases/Grillo.pnl");
+	check_panel("panels/Speak1978.pnl");
+	load("panels/Speak1980.pnl", SIZE-1, -1, 0);
+	load("panels/Speak1980.pnl", SIZE, 0, 0);
+	load("panels/Speak1980.pnl", SIZE, 196, 1);
+	load("panels/Speak1980.pnl", SIZE, SIZE-1, 1);
+	check_panel("panels/Speak1980.pnl");
+	check_panel("panels/SpeakJapan.pnl");
+	check_panel("panels/SpeakSpain.pnl");
+	check_panel("panels/DicteeMagique.pnl");
+	check_panel("panels/SpeakNRead.pnl");
+	check_panel("panels/SpeakNMath.pnl");
+	check_panel("panels/Grillo.pnl");
 	clear = 1;
 	repeat (4) @(negedge clk);
 	if (enabled) $fatal(1, "firmware load retained wrong panel");

@@ -1,20 +1,22 @@
 # Install SpeakNSpell on MiSTer
 
-[Download resources.zip](../resources.zip) for the [verified core from `2fff8c6`](https://github.com/asturur/SpeakNSpell_Mister/actions/runs/49763744859), nine Machine launchers, seven panels and the setup tools. Supply your own MAME sets. For the Spanish, 1981 and patent launchers, use the [manual installation](#install-manually) with a core built from this source. The bundled release predates these launchers and the TMS0270 rewrite.
+Supply your own MAME ROM sets. The [launchers](../releases/) and [panels](../panels/) work with the same core across all supported machines.
 
-## Install from a setup ZIP
+## Prepare the SD card
 
-For a firmware-free setup ZIP, extract the entire archive on a computer with Python 3. Drop your unchanged MAME ZIPs into `ROMs/`. Open `Prepare.command` on macOS or `Prepare.bat` on Windows. From a terminal, run the helper in the extracted directory.
+From the repository root, put the compiled core in `SD/_Other/` and run the helper with Python 3. Replace the ROM path with the folder containing your MAME sets.
 
 ```sh
-python3 tools/prepare_sd.py
+mkdir -p SD/_Other
+cp releases/SpeakNSpell_20261217.rbf SD/_Other/SpeakNSpell.rbf
+python3 tools/prepare_sd.py --rompath ~/.mame/roms-local
 ```
 
-The default input and output folders are `ROMs/` and `SD/`. Use `--rompath DIRECTORY` and `--sd DIRECTORY` to override them. The helper adds a launcher for each complete set it finds. Merge the contents of `SD/` into the card root, keeping the existing folders. Open **Other** on MiSTer and select the machine by name.
+The helper adds a launcher and the matching panel for each complete set it finds. Merge the contents of `SD/` into the card root, keeping the existing folders. Open **Other** on MiSTer and select the machine by name.
 
 The ZIPs remain on the computer. MiSTer loads a single binary containing the speech data, controller program and three expanded PLA tables. Each launcher selects **Machine**, loads its BIN in slot 1 and loads its panel in slot 3. See [START-HERE.txt](../doc/START-HERE.txt) for set names, controls and manual loading.
 
-To create a firmware-free setup ZIP from a verified build, run `python3 tools/package.py output_files/SpeakNSpell.rbf`. The output is `output_files/SpeakNSpell-setup.zip`.
+To create a local setup ZIP without firmware, run `python3 tools/package.py releases/SpeakNSpell_20261217.rbf`. Extract `output_files/SpeakNSpell-setup.zip` and follow the included instructions.
 
 ## Pack a MAME set
 
@@ -74,7 +76,7 @@ Math uses a 28-key matrix and has no module slot. The others use 40 keys. The BI
 
 1. Run the packer for each version you own. Single-bank images (French, Italian and both 1981 editions) are 22,912 bytes. Two-bank images are 39,296 bytes.
 2. Use an existing RBF or build with `gh workflow run ci_build.yml --ref main -f seed=1`. The hosted runner uses Quartus 17.0.2 with source and generated panel tables only. Check timing and download the `SpeakNSpell-seed-1` artifact.
-3. Put `SpeakNSpell.rbf` and the matching [MGL launchers](../releases/) in `_Other/` on MiSTer. Put the BIN files and the [panel files](../releases/) in `games/SpeakNSpell/`. Both 1978 launchers and the spelling patent use `Speak1978.pnl`. US 1980 and both 1981 launchers use `Speak1980.pnl`. Japan uses `SpeakJapan.pnl`. Spanish uses `SpeakSpain.pnl`. The French launcher uses `DicteeMagique.pnl`. Read uses `SpeakNRead.pnl` and all three Math launchers use `SpeakNMath.pnl`. The Italian launcher loads `Grillo.pnl`.
+3. Copy the dated RBF from [releases](../releases/) to `_Other/SpeakNSpell.rbf` on MiSTer. Put the matching MGL launchers in `_Other/`. Put the BIN files and the [panel files](../panels/) in `games/SpeakNSpell/`. Both 1978 launchers and the spelling patent use `Speak1978.pnl`. US 1980 and both 1981 launchers use `Speak1980.pnl`. Japan uses `SpeakJapan.pnl`. Spanish uses `SpeakSpain.pnl`. The French launcher uses `DicteeMagique.pnl`. Read uses `SpeakNRead.pnl` and all three Math launchers use `SpeakNMath.pnl`. The Italian launcher loads `Grillo.pnl`.
 4. Choose a launcher. For manual loading open the RBF, set **Machine**, use **Load firmware**, then **Load panel** for the matching artwork. **Reset** keeps the firmware and artwork. Loading new firmware clears the panel. If only the fluorescent display appears on black, use **Load panel** to select the matching `.pnl` file.
 
 **Machine** also selects the [speech chip](../doc/CHIPS.md#tmc0281-tmc0281d-and-cd2801-speech). The new core uses a single timed synthesizer and has no separate filter setting.

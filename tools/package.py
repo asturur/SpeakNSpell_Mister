@@ -29,7 +29,7 @@ def package(rbf, output):
             archive.write(ROOT / file, file)
         archive.write(ROOT / "doc/START-HERE.txt", "START-HERE.txt")
         for file in sorted(assets):
-            archive.write(file, "releases/" + file.name)
+            archive.write(file, file.relative_to(ROOT))
         command = ZipInfo("Prepare.command")
         command.create_system = 3
         command.external_attr = 0o100755 << 16

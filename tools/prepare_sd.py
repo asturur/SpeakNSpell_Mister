@@ -1,4 +1,4 @@
-"""Prepare MiSTer files from local MAME sets in an unpacked release."""
+"""Prepare MiSTer SD card files from local MAME sets."""
 
 import argparse
 import re
@@ -64,7 +64,7 @@ def read_launchers(directory):
         options = root.findall("option[@name='Machine']")
         if len(options) != 1 or options[0].get("value") != expected[name]:
             raise ValueError(f"Expected Machine {expected[name]} in {path}")
-        panel = directory / filename
+        panel = directory.parent / "panels" / filename
         check_panel(panel)
         launchers[name] = path, panel
     missing = expected.keys() - launchers.keys()
@@ -78,7 +78,7 @@ def prepare(rompath, sd):
     other = sd / "_Other"
     games = sd / "games/SpeakNSpell"
     if not (other / "SpeakNSpell.rbf").is_file():
-        raise ValueError(f"Missing core in {other}. Extract the whole release ZIP first.")
+        raise ValueError(f"Place SpeakNSpell.rbf in {other} before preparing the SD card.")
     games.mkdir(parents=True, exist_ok=True)
     count = 0
     for model, spec in MODELS.items():

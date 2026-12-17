@@ -17,7 +17,9 @@ from panel_layout import (
     segment_stencil,
 )
 
-OUT = Path(__file__).resolve().parents[1] / "rtl/panel"
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "rtl/panel"
+PANELS = ROOT / "panels"
 
 # Five by seven lettering, one byte per column with the top pixel in bit 0.
 # fmt: off
@@ -889,6 +891,8 @@ if __name__ == "__main__":
         else:
             path.write_text(data)
 
+    if not args.check:
+        PANELS.mkdir(exist_ok=True)
     for model in (
         "Grillo",
         "Speak1978",
@@ -899,7 +903,7 @@ if __name__ == "__main__":
         "SpeakNRead",
         "SpeakNMath",
     ):
-        path = OUT.parents[1] / "releases" / (model + ".pnl")
+        path = PANELS / (model + ".pnl")
         data = panel_rom(model)
         if args.check:
             if path.read_bytes() != data:

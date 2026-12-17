@@ -55,9 +55,9 @@ Use Python 3 with Pillow, Icarus Verilog and vvp to capture a frame from the vid
 
 ```sh
 python3 sim/render.py sim/grillo-fpga.png --scale 3
-python3 sim/render.py sim/speaknspell-1978-fpga.png --english --panel releases/Speak1978.pnl --scale 3
+python3 sim/render.py sim/speaknspell-1978-fpga.png --english --panel panels/Speak1978.pnl --scale 3
 python3 sim/render.py sim/speaknspell-fpga.png --english --scale 3
-python3 sim/render.py sim/speaknspell-japan-fpga.png --english --panel releases/SpeakJapan.pnl --scale 3
+python3 sim/render.py sim/speaknspell-japan-fpga.png --english --panel panels/SpeakJapan.pnl --scale 3
 python3 sim/render.py sim/speaknspell-spanish-fpga.png --spanish --scale 3
 python3 sim/render.py sim/dictee-magique-fpga.png --french --scale 3
 python3 sim/render.py sim/speaknread-fpga.png --read --scale 3
@@ -65,7 +65,7 @@ python3 sim/render.py sim/speaknmath-fpga.png --math --scale 3
 python3 sim/render.py /tmp/grillo-b.png --focus 11 --pressed
 ```
 
-The [artwork generator](../tools/panel_art.py) uses only the Python standard library. Run `python3 tools/panel_art.py` after editing it to refresh the [panel files](../releases/) and [VFD stencils and layout](../rtl/panel/). The generated artwork is included in the project.
+The [artwork generator](../tools/panel_art.py) uses only the Python standard library. Run `python3 tools/panel_art.py` after editing it to refresh the [panel files](../panels/) and [VFD stencils and layout](../rtl/panel/). The generated artwork is included in the project.
 
 ## Loadable panel ROMs
 
@@ -96,7 +96,7 @@ Edit [panel_art.py](../tools/panel_art.py) for visual changes. Keep [panel_layou
 | Keyboard | (15, 99) | 290 × 104 | Ten columns and four rows of 29 × 26 cells |
 | First key cap | (17, 101) | 25 × 22 | Two-pixel inset in each cell |
 
-Regenerate with `python3 tools/panel_art.py` and run `./sim/test.sh`. Copy the updated `.pnl` from `releases/` to MiSTer and use **Load panel** to see it. All artwork, including `Grillo.pnl`, can be replaced without rebuilding the core. Changing the VFD stencils or RTL layout constants requires a new RBF. The [video test](../sim/video_tb.sv) independently checks the positions and cell sizes, so regenerating the assets cannot silently move the controls. Refresh the preview with the [render command](#rendering-a-frame).
+Regenerate with `python3 tools/panel_art.py` and run `./sim/test.sh`. Copy the updated `.pnl` from `panels/` to MiSTer and use **Load panel** to see it. All artwork, including `Grillo.pnl`, can be replaced without rebuilding the core. Changing the VFD stencils or RTL layout constants requires a new RBF. The [video test](../sim/video_tb.sv) independently checks the positions and cell sizes, so regenerating the assets cannot silently move the controls. Refresh the preview with the [render command](#rendering-a-frame).
 
 ## Implementation
 

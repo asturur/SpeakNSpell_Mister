@@ -40,6 +40,7 @@ c5_pin_model_dump.txt
 *.cdf
 
 # Local ROMs and SD card staging
+/resources.zip
 /roms/
 /ROMs/
 /SD/
@@ -53,6 +54,7 @@ snmath*.7z
 snread*.zip
 snread*.7z
 *.vsm
+*.rom
 *.bin
 
 # Simulation and development
