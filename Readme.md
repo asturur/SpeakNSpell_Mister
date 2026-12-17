@@ -1,12 +1,12 @@
 # SpeakNSpell for MiSTer
 
-This MiSTer core runs 14 firmware sets with a TMS0270 controller, a TMS51xx speech synthesizer and TMS6100 voice memory. The 320 × 224 panel combines a keypad with a vacuum fluorescent display (VFD).
+This MiSTer core runs Speak n Spell firmware sets with a TMS0270 controller, a TMS51xx speech synthesizer and TMS6100 voice memory. A 320 × 224 panel reproduces a keypad with a vacuum fluorescent display (VFD) for each variation of the Speak N Spell.
 
 [Installation and ROMs](docs/insstallation.md) · [Simulation](docs/simulation.md) · [Hardware and TI references](doc/CHIPS.md)
 
 ## Hardware by version
 
-The core follows [MAME’s machine definitions][machines] and [ROM sets][roms]. The controller column identifies the program used by each set. The two patent programs were transcribed from TI listings. VFD counts show active characters in the core.
+The core follows [MAME’s machine definitions][machines] and [ROM sets][roms]. The controller column identifies the program used by each set. The two patent programs were transcribed from TI listings. VFD column counts the active characters in the core.
 
 | Version | Controller program | Speech chip | Voice ROMs | KiB | VFD |
 | --- | --- | --- | --- | ---: | ---: |
