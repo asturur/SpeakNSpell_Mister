@@ -158,6 +158,10 @@ class ReleaseTests(unittest.TestCase):
         package.package(rbf, output)
         with ZipFile(output) as archive:
             self.assertEqual(archive.read("SD/_Other/SpeakNSpell.rbf"), rbf.read_bytes())
+            self.assertEqual(archive.read("LICENSE"), (package.ROOT / "LICENSE").read_bytes())
+            for name in ("BSD-3-Clause", "GPL-2.0-or-later", "LGPL-3.0-or-later"):
+                path = f"LICENSES/{name}.txt"
+                self.assertEqual(archive.read(path), (package.ROOT / path).read_bytes())
             names = archive.namelist()
             self.assertEqual(sum(name.endswith(".mgl") for name in names), 14)
             self.assertEqual(sum(name.endswith(".pnl") for name in names), 8)

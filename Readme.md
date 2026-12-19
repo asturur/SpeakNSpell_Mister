@@ -53,3 +53,11 @@ The TMC0281 and CD2801 differ in all three tables. The **TMC0281D** uses the TMC
 
 - [MiSTer-devel](https://github.com/MiSTer-devel/Template_MiSTer), Sorgelig and José Tejada for the core template, [arcade video](sys/arcade_video.v) and [JTFRAME sync adjustment](rtl/jtframe_resync.v).
 - [MAME contributors](https://github.com/mamedev/mame/blob/master/src/mame/ti/snspell.cpp) for the hardware models, speech tables and comparison tools.
+
+## License
+
+Original SpeakNSpell code is licensed under the [GNU General Public License, version 3 or later](LICENSE) (`GPL-3.0-or-later`). Third-party code retains its own terms.
+
+- The MAME-derived [TMS0270 controller](rtl/tms0270/) and [TMS51xx speech tables](rtl/tms51xx/tms51xx_pkg.sv) retain their [BSD-3-Clause notices](LICENSES/BSD-3-Clause.txt).
+- [MiSTer framework](sys/) files retain their individual licenses, including [GPL-2.0-or-later](LICENSES/GPL-2.0-or-later.txt) and GPL-3.0-or-later. The [SD card module](sys/sd_card.sv) uses [LGPL-3.0-or-later](LICENSES/LGPL-3.0-or-later.txt).
+- Intel/Altera PLL files retain the vendor terms in their headers, including [the core PLL](rtl/pll.v) and [PLL reconfiguration logic](sys/pll_cfg/altera_pll_reconfig_core.v).

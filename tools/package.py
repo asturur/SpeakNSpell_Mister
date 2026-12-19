@@ -27,6 +27,8 @@ def package(rbf, output):
         archive.writestr("ROMs/", b"")
         for file in ("LICENSE", "tools/pack_rom.py", "tools/prepare_sd.py"):
             archive.write(ROOT / file, file)
+        for notice in sorted((ROOT / "LICENSES").glob("*.txt")):
+            archive.write(notice, notice.relative_to(ROOT))
         archive.write(ROOT / "doc/START-HERE.txt", "START-HERE.txt")
         for file in sorted(assets):
             archive.write(file, file.relative_to(ROOT))

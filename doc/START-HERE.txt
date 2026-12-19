@@ -62,4 +62,6 @@ firmware, then Load panel. The machine is set when the BIN loads.
 The display stays visible on black until a valid panel loads.
 
 The original ZIPs stay on your computer. Keep the generated BINs private.
-Source and license information at https://github.com/asturur/SpeakNSpell_Mister
+Original SpeakNSpell code is licensed under GNU GPL version 3 or later.
+See LICENSE for the full text and LICENSES/ for third-party notices.
+Source and credits at https://github.com/asturur/SpeakNSpell_Mister
