@@ -17,6 +17,7 @@ grillo dut (
 	.wr(wr), .addr(27'd0), .data(8'ha5)
 );
 
+localparam [143:0] OPEN_OSD = 144'h0000_030f_00ed_003f_0000_2836_00f9_00f3_003f;
 localparam [143:0] LOAD_ROM  = 144'h0000_1836_003f_20f3_0000_030f_00f7_003f_0038;
 
 task check_status(input [143:0] expected);
@@ -69,16 +70,16 @@ initial begin
 		rom = rom + dut.ce_160k;
 	end
 	if (speech !== 1920 || cpu !== 960 || rom !== 480 || ms !== 3) $fatal(1, "clock enables");
-	check_status(LOAD_ROM);
+	check_status(OPEN_OSD);
 	tap(9'h01c); // A
 	tap(9'h006); // Off
-	check_status(LOAD_ROM);
+	check_status(OPEN_OSD);
 
 	cart_download = 1;
 	repeat (4) @(negedge clk);
 	if (dut.load_cart) $fatal(1, "Module accepted without firmware");
 	cart_download = 0;
-	check_status(LOAD_ROM);
+	check_status(OPEN_OSD);
 
 	// A single arbitrary byte is enough to release reset after download.
 	download = 1;

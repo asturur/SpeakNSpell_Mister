@@ -87,7 +87,7 @@ task automatic measure(input integer dx, dy, scale);
 endtask
 initial begin
 	integer fd, i;
-	fd = $fopen("panels/snspellit.pnl", "rb");
+	fd = $fopen("panels/Il Grillo Parlante (1983).pnl", "rb");
 	if (!fd || $fread(panel, fd) != 71880) $fatal(1, "bad Grillo panel");
 	$fclose(fd);
 	for (i = 0; i < 71880; i = i+1) begin

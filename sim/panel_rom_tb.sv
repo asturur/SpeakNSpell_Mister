@@ -59,18 +59,18 @@ task check_panel(input string path);
 endtask
 
 initial begin
-	check_panel("panels/snspellua.pnl");
-	load("panels/snspell.pnl", SIZE-1, -1, 0);
-	load("panels/snspell.pnl", SIZE, 0, 0);
-	load("panels/snspell.pnl", SIZE, 196, 1);
-	load("panels/snspell.pnl", SIZE, SIZE-1, 1);
-	check_panel("panels/snspell.pnl");
-	check_panel("panels/snspelljp.pnl");
-	check_panel("panels/snspellsp.pnl");
-	check_panel("panels/snspellfr.pnl");
-	check_panel("panels/snread.pnl");
-	check_panel("panels/snmath.pnl");
-	check_panel("panels/snspellit.pnl");
+	check_panel("panels/Speak & Spell (US 1978).p78");
+	load("panels/Speak & Spell (US 1980).p80", SIZE-1, -1, 0);
+	load("panels/Speak & Spell (US 1980).p80", SIZE, 0, 0);
+	load("panels/Speak & Spell (US 1980).p80", SIZE, 196, 1);
+	load("panels/Speak & Spell (US 1980).p80", SIZE, SIZE-1, 1);
+	check_panel("panels/Speak & Spell (US 1980).p80");
+	check_panel("panels/Speak & Spell (Japan 1980).p80");
+	check_panel("panels/Speak & Spell (Spanish).pro");
+	check_panel("panels/La Dictee Magique (1981).pnl");
+	check_panel("panels/Speak & Read (1980).rdr");
+	check_panel("panels/Speak & Math (1980).mth");
+	check_panel("panels/Il Grillo Parlante (1983).pnl");
 	clear = 1;
 	repeat (4) @(negedge clk);
 	if (enabled) $fatal(1, "firmware load retained wrong panel");

@@ -22,7 +22,7 @@ localparam [2:0] GRILLO = 0, DICTEE = 1, SPELL = 2, READ_UNIT = 3, MATH = 4,
 localparam [5:0] VOICE = 1, SECOND = 2, PROGRAM = 4, INSTR = 8, MICRO = 16, OUTPLA = 32;
 wire [7:0] slot = ioctl_index[7:0];
 wire [7:0] part = ioctl_index[15:8];
-wire panel_slot = slot == 1 || slot == 3 || slot == 4;
+wire panel_slot = slot == 1 || (slot >= 3 && slot <= 7);
 reg loading = 0;
 reg [5:0] loaded = 0;
 reg [5:0] pla_bank;
@@ -44,76 +44,53 @@ always @(posedge clk) begin
     end
 end
 
-// The first 38 F1 entries define chip numbers. Zero means no second VSM.
-// F3 uses the same order as F1 for all 25 Speak & Spell chips.
-reg [32:0] profile;
-wire [5:0] voice0, voice1, program_id, micro_id, output_id;
-assign {machine, voice0, voice1, program_id, micro_id, output_id} = profile;
+// Each row gives the picker slot, the first part in the machine ZIP,
+// then the six part numbers in the parent ZIP. A zero VSM1 means
+// the machine has a single voice chip.
+reg [40:0] profile;
+wire [2:0] picker;
+wire [4:0] first, program_id, instr_id, micro_id, output_id, voice0, voice1;
+assign {machine, picker, first, program_id, instr_id, micro_id, output_id, voice0, voice1} = profile;
 always @* begin
     case (model)
-        //            board      VSM0  VSM1  CPU   micro output
-         1: profile = {GRILLO,     6'd1,  6'd0,  6'd19, 6'd21, 6'd23};
-         2: profile = {DICTEE,     6'd2,  6'd0,  6'd19, 6'd21, 6'd23};
-         3: profile = {SPELL,      6'd3,  6'd10, 6'd15, 6'd22, 6'd23}; // US 1980
-         4: profile = {SPELL,      6'd4,  6'd11, 6'd15, 6'd22, 6'd23}; // Japan
-         5: profile = {SPELL,      6'd5,  6'd12, 6'd16, 6'd22, 6'd24}; // US 1978
-         6: profile = {SPELL,      6'd6,  6'd13, 6'd16, 6'd22, 6'd24}; // UK 1978
-         7: profile = {SPELL_US81, 6'd7,  6'd0,  6'd15, 6'd22, 6'd23};
-         8: profile = {SPELL_UK81, 6'd8,  6'd0,  6'd15, 6'd22, 6'd23};
-         9: profile = {SPANISH,    6'd9,  6'd14, 6'd18, 6'd22, 6'd25};
-        10: profile = {SPELL,      6'd5,  6'd12, 6'd17, 6'd22, 6'd24}; // Patent
-        11: profile = {READ_UNIT,  6'd26, 6'd29, 6'd32, 6'd21, 6'd36};
-        12: profile = {MATH,       6'd27, 6'd30, 6'd33, 6'd21, 6'd37}; // 1980
-        13: profile = {MATH,       6'd28, 6'd31, 6'd34, 6'd21, 6'd38}; // 1984
-        14: profile = {MATH,       6'd27, 6'd30, 6'd35, 6'd21, 6'd37}; // Patent
+        //            board       slot  first  CPU    instr  micro  out    VSM0   VSM1
+         1: profile = {GRILLO,     3'd1,  5'd01, 5'd11, 5'd12, 5'd13, 5'd14, 5'd15, 5'd00}; // snspellit
+         2: profile = {DICTEE,     3'd1,  5'd06, 5'd11, 5'd12, 5'd13, 5'd14, 5'd16, 5'd00}; // snspellfr
+         3: profile = {SPELL,      3'd4,  5'd01, 5'd01, 5'd02, 5'd03, 5'd04, 5'd05, 5'd06}; // snspell
+         4: profile = {SPELL,      3'd4,  5'd07, 5'd01, 5'd02, 5'd03, 5'd04, 5'd23, 5'd24}; // snspelljp
+         5: profile = {SPELL,      3'd3,  5'd01, 5'd13, 5'd14, 5'd15, 5'd16, 5'd17, 5'd18}; // snspellua
+         6: profile = {SPELL,      3'd3,  5'd07, 5'd13, 5'd14, 5'd15, 5'd16, 5'd19, 5'd20}; // snspelluk
+         7: profile = {SPELL_US81, 3'd4,  5'd13, 5'd01, 5'd02, 5'd03, 5'd04, 5'd25, 5'd00}; // snspellub
+         8: profile = {SPELL_UK81, 3'd4,  5'd18, 5'd01, 5'd02, 5'd03, 5'd04, 5'd26, 5'd00}; // snspelluka
+         9: profile = {SPANISH,    3'd5,  5'd01, 5'd13, 5'd14, 5'd15, 5'd16, 5'd17, 5'd18}; // snspellsp
+        10: profile = {SPELL,      3'd5,  5'd07, 5'd19, 5'd14, 5'd15, 5'd20, 5'd21, 5'd22}; // snspellp
+        11: profile = {READ_UNIT,  3'd7,  5'd01, 5'd01, 5'd02, 5'd03, 5'd04, 5'd05, 5'd06}; // snread
+        12: profile = {MATH,       3'd6,  5'd01, 5'd01, 5'd02, 5'd03, 5'd04, 5'd05, 5'd06}; // snmath
+        13: profile = {MATH,       3'd6,  5'd07, 5'd19, 5'd02, 5'd03, 5'd20, 5'd21, 5'd22}; // snmatha
+        14: profile = {MATH,       3'd6,  5'd13, 5'd23, 5'd02, 5'd03, 5'd04, 5'd05, 5'd06}; // snmathp
         default: profile = 0;
-    endcase
-end
-
-// Parent and merged member paths can refer to the same chip under
-// different names. Keep the two families' shared PLAs independent.
-wire spelling = model >= 1 && model <= 10;
-wire math = machine == MATH;
-reg [5:0] chip;
-always @* begin
-    chip = 0;
-    case (slot)
-        1: case (part)
-            39: chip = 23; // CD2702 output matches TMC271H
-            40: if (spelling) chip = 20;
-            41: if (spelling) chip = 22;
-            42: if (spelling) chip = 23;
-            43: if (spelling) chip = 15;
-            44: if (math) chip = 20;
-            45: if (math) chip = 21;
-            46: if (math) chip = 37;
-            47: if (math) chip = 27;
-            48: if (math) chip = 30;
-            default: if (part <= 38) chip = part[5:0];
-        endcase
-        3: if (spelling && part <= 25) chip = part[5:0];
-        // F4 starts with chips 26-38 in the same order as F1.
-        4: case (part)
-            14: if (math) chip = 20;
-            15: if (math) chip = 21;
-            16: if (machine == READ_UNIT) chip = 20;
-            17: if (machine == READ_UNIT) chip = 21;
-            default: if (part >= 1 && part <= 13) chip = part[5:0] + 6'd25;
-        endcase
-        default: chip = 0;
     endcase
 end
 
 reg [5:0] bank;
 always @* begin
     bank = 0;
-    if (chip != 0 && model != 0) begin
-        if (chip == voice0) bank = VOICE;
-        if (chip == voice1) bank = SECOND;
-        if (chip == program_id) bank = PROGRAM;
-        if (chip == 20) bank = INSTR;
-        if (chip == micro_id) bank = MICRO;
-        if (chip == output_id) bank = OUTPLA;
+    if (model != 0 && slot == {5'd0, picker} && part != 0 && part <= 31) begin
+        case (part[4:0] - first)
+            0: bank = PROGRAM;
+            1: bank = INSTR;
+            2: bank = MICRO;
+            3: bank = OUTPLA;
+            4: bank = VOICE;
+            5: if (voice1 != 0) bank = SECOND;
+            default: bank = 0;
+        endcase
+        if (part[4:0] == program_id) bank = PROGRAM;
+        if (part[4:0] == instr_id)   bank = INSTR;
+        if (part[4:0] == micro_id)   bank = MICRO;
+        if (part[4:0] == output_id)  bank = OUTPLA;
+        if (part[4:0] == voice0)     bank = VOICE;
+        if (part[4:0] == voice1)     bank = SECOND;
     end
 end
 
@@ -148,7 +125,7 @@ pla_loader decoder(
 );
 
 wire [26:0] base = bank == PROGRAM ? 27'h4000 : bank == SECOND ? 27'h5980 : 0;
-wire [26:0] size = bank == PROGRAM || chip == 31 ? 27'h1000 : 27'h4000;
+wire [26:0] size = bank == PROGRAM || (model == 13 && bank == SECOND) ? 27'h1000 : 27'h4000;
 wire raw_wr = accept && ioctl_wr && |bank[2:0] && ioctl_addr < size;
 assign complete = raw_wr && ioctl_addr == size - 1'd1;
 assign wr = pla_wr || raw_wr || (cart_download && ioctl_wr);

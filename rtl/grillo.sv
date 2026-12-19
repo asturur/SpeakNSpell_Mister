@@ -190,6 +190,7 @@ always @(posedge clk) begin
 end
 
 // Grid zero (bits 15:0) is the leftmost character.
+localparam [143:0] OPEN_OSD = 144'h0000_030f_00ed_003f_0000_2836_00f9_00f3_003f;
 localparam [143:0] LOAD_ROM = 144'h0000_1836_003f_20f3_0000_030f_00f7_003f_0038;
 
 reg [143:0] lit;
@@ -201,7 +202,8 @@ always @(posedge clk) begin
 end
 
 always @(posedge clk) begin
-	if (!firmware || download) digits <= LOAD_ROM;
+	if (download) digits <= LOAD_ROM;
+	else if (!firmware) digits <= OPEN_OSD;
 	else if (!run) digits <= 0;
 	else if (refresh) digits <= filament ? lit : 144'd0;
 end

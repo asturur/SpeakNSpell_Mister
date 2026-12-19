@@ -2,7 +2,7 @@
 
 This MiSTer core runs Speak n Spell firmware sets with a TMS0270 controller, a TMS51xx speech synthesizer and TMS6100 voice memory. A 320 × 224 panel reproduces a keypad with a vacuum fluorescent display (VFD) for each variation of the Speak N Spell.
 
-Copy your MAME ZIPs and the matching [panels](panels/) to `games/SpeakNSpell/`. Select a panel under **Load machine** for split or non-merged sets, or **Merged Spell** or **Merged Math / Read** for merged sets.
+Copy the [panels](panels/) to `games/SpeakNSpell/` and your original MAME ZIPs to `games/SpeakNSpell/roms/`. Open **Load machine** and pick a group and machine by name. The core finds the matching ROMs automatically.
 
 [Installation and ROMs](docs/insstallation.md) · [Simulation](docs/simulation.md) · [Hardware and TI references](doc/CHIPS.md)
 

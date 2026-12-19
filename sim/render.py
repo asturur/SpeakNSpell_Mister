@@ -54,19 +54,19 @@ def main():
         if args.read or args.math:
             command.append("+read" if args.read else "+math")
             panel = panel or ROOT / (
-                "panels/snread.pnl" if args.read else "panels/snmath.pnl"
+                "panels/Speak & Read (1980).rdr" if args.read else "panels/Speak & Math (1980).mth"
             )
         elif args.spanish:
             command.append("+spanish")
-            panel = panel or ROOT / "panels/snspellsp.pnl"
+            panel = panel or ROOT / "panels/Speak & Spell (Spanish).pro"
         elif args.french:
             command.append("+french")
-            panel = panel or ROOT / "panels/snspellfr.pnl"
+            panel = panel or ROOT / "panels/La Dictee Magique (1981).pnl"
         elif args.english:
             command.append("+english")
-            panel = panel or ROOT / "panels/snspell.pnl"
+            panel = panel or ROOT / "panels/Speak & Spell (US 1980).p80"
         else:
-            panel = panel or ROOT / "panels/snspellit.pnl"
+            panel = panel or ROOT / "panels/Il Grillo Parlante (1983).pnl"
         command.append(f"+panel={panel.resolve()}")
         if args.pressed:
             command.append(f"+pressed={1 << args.focus:x}")

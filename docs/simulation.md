@@ -19,12 +19,12 @@ Run `./sim/test_mixer.sh` with Verilator 5 and a C++20 compiler to compare the n
 
 ## Firmware and MAME
 
-Run the firmware regression with Verilator 5, a C++20 compiler and the same MAME ZIPs used on MiSTer in `~/.mame/roms-local/` or the directory given by `--rompath`. The second command saves the RTL output and compares it with MAME 0.288. Add `--merged` to use the merged OSD entry for the selected family.
+Run the firmware regression with Verilator 5, a C++20 compiler and the same MAME ZIPs used on MiSTer in `~/.mame/roms-local/` or the directory given by `--rompath`. The second command saves the RTL output and compares it with MAME 0.288. The loader uses the same lookup for merged, split and non-merged sets.
 
 ```sh
 python3 sim/firmware.py
 python3 sim/firmware.py --mame ../mame/mame288 --wav roms/Grillo-RTL.wav
-python3 sim/firmware.py --merged --model snspellit
+python3 sim/firmware.py --rompath /path/to/roms --model snspellit
 for model in snspellua snspelluk snspell snspellub snspelluka snspellp \
              snspelljp snspellsp snspellfr snread snmath snmatha snmathp; do
   python3 sim/firmware.py --model "$model"
@@ -62,13 +62,13 @@ Add `--mame ../mame` with a local MAME source tree and a C++17 compiler for opti
 
 ## Rendering a frame
 
-Use Python 3 with Pillow, Icarus Verilog and vvp to capture a frame from the video RTL. The renderer loads `snspellit.pnl` by default to reproduce the Italian machine. Key numbers run from 0 (Stop) to 39 (Controllo) in row order. Use `--digits` for nine four-digit hexadecimal masks, leftmost digit first.
+Use Python 3 with Pillow, Icarus Verilog and vvp to capture a frame from the video RTL. The renderer loads `Il Grillo Parlante (1983).pnl` by default to reproduce the Italian machine. Key numbers run from 0 (Stop) to 39 (Controllo) in row order. Use `--digits` for nine four-digit hexadecimal masks, leftmost digit first.
 
 ```sh
 python3 sim/render.py sim/grillo-fpga.png --scale 3
-python3 sim/render.py sim/speaknspell-1978-fpga.png --english --panel panels/snspellua.pnl --scale 3
+python3 sim/render.py sim/speaknspell-1978-fpga.png --english --panel "panels/Speak & Spell (US 1978).p78" --scale 3
 python3 sim/render.py sim/speaknspell-fpga.png --english --scale 3
-python3 sim/render.py sim/speaknspell-japan-fpga.png --english --panel panels/snspelljp.pnl --scale 3
+python3 sim/render.py sim/speaknspell-japan-fpga.png --english --panel "panels/Speak & Spell (Japan 1980).p80" --scale 3
 python3 sim/render.py sim/speaknspell-spanish-fpga.png --spanish --scale 3
 python3 sim/render.py sim/dictee-magique-fpga.png --french --scale 3
 python3 sim/render.py sim/speaknread-fpga.png --read --scale 3
@@ -108,17 +108,15 @@ Edit [panel_art.py](../tools/panel_art.py) for visual changes. Keep [panel_layou
 | Keyboard | (15, 99) | 290 × 104 | Ten columns and four rows of 29 × 26 cells |
 | First key cap | (17, 101) | 25 × 22 | Two-pixel inset in each cell |
 
-Regenerate with `python3 tools/panel_art.py` and run `./sim/test.sh`. Copy the updated `.pnl` from `panels/` to MiSTer and use **Load machine** to see it. All artwork, including `snspellit.pnl`, can be replaced without rebuilding the core. Changing the VFD stencils or RTL layout constants requires a new RBF. The [video test](../sim/video_tb.sv) independently checks the positions and cell sizes, so regenerating the assets cannot silently move the controls. Refresh the preview with the [render command](#rendering-a-frame).
+Regenerate with `python3 tools/panel_art.py` and run `./sim/test.sh`. Copy the updated panel from `panels/` to MiSTer and use **Load machine** to see it. All artwork, including `Il Grillo Parlante (1983).pnl`, can be replaced without rebuilding the core. Changing the VFD stencils or RTL layout constants requires a new RBF. The [video test](../sim/video_tb.sv) independently checks the positions and cell sizes, so regenerating the assets cannot silently move the controls. Refresh the preview with the [render command](#rendering-a-frame).
 
 ## Implementation
 
-[The OSD](../SpeakNSpell.sv) uses a separate MiSTer `f1` supplement list before each panel entry. MiSTer sends the panel first. It then tries each suffix against the panel basename. A leading `!` selects a fixed archive path in the same directory. The low byte of the file index selects the OSD entry. The high byte gives the one-based list position even when earlier members are missing. Keep each list under 1,024 bytes.
+[The OSD](../SpeakNSpell.sv) groups the panels by extension under **Load machine**. MiSTer Main copies one `f1` supplement list into a 1,024-byte buffer before opening a file picker. Keep each list under 1,024 bytes. All paths begin with `!roms/` so they resolve relative to the selected panel's directory regardless of its display name.
 
-- **F1** looks in the machine ZIP and then the two possible parent ZIPs. Entries 1–38 define the chip numbers in [the loader](../rtl/mame_loader.sv). Entries 39–48 are aliases for shared chips.
-- **F3** reads the 25 merged Spell members in the same order as F1 entries 1–25.
-- **F4** reads the merged Read and Math members in F1 order 26–38, then each parent’s own copy of the shared instruction and microcode PLAs.
+MiSTer sends the panel first. The low byte of the file index selects the picker. The high byte gives the one-based list position even when earlier members are missing. Each machine ZIP contributes a consecutive group of program, instruction PLA, microcode PLA, output PLA and one or two voice ROMs. The remaining entries cover shared or relocated parent ZIP members. The [loader](../rtl/mame_loader.sv) uses the SN2 ID from the [panel catalog](../tools/machines.py) to select the matching group and parent positions.
 
-The panel header selects the machine and the required chip numbers. MiSTer may send members for several variants. The FPGA accepts only the first matching member for each required bank, holds the board in reset until all banks are complete and ignores other transfers. The [synthetic tests](../sim/test_tools.py) cover parent precedence, missing chips, set switching, shared artwork, nested members and PLA expansion.
+MiSTer may send members for several variants. The FPGA accepts only the first matching member for each required bank, holds the board in reset until all banks are complete and ignores other transfers. The [synthetic tests](../sim/test_tools.py) cover parent precedence, missing chips, set switching, shared artwork, nested members and PLA expansion.
 
 - [Board wiring](../rtl/grillo.sv) connects the [TMS0270](../rtl/tms0270/tms0270.sv), [keyboard](../rtl/grillo_keyboard.sv), power latch and [display](../rtl/vfd_video.sv). The eight-character displays leave grid R8 disconnected. Math uses columns 0, 2–5, 8 and 9 of the keyboard grid and scans On through R6. A 20 ms window accumulates the lit segments between filament pulses. Video is 320 × 224 at 60.01 Hz with optional line doubling.
 - [CD2801 / TMC0281 / TMC0281D](../rtl/tms51xx/tms51xx.sv) reads the [serial voice memory](../rtl/tms6100.sv) and outputs signed 8 kHz mono samples to both MiSTer audio channels. The [chip notes](../doc/CHIPS.md) describe the decoder, licenses, loader memory map and remaining limitations.

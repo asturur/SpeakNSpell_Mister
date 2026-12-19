@@ -5,6 +5,7 @@ import math
 from pathlib import Path
 from zlib import crc32
 
+from machines import MACHINES, PANELS, panel_path
 from panel_layout import (
     CAP_INSET,
     HEIGHT,
@@ -19,7 +20,6 @@ from panel_layout import (
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "rtl/panel"
-PANELS = ROOT / "panels"
 
 # Five by seven lettering, one byte per column with the top pixel in bit 0.
 # fmt: off
@@ -892,26 +892,15 @@ if __name__ == "__main__":
 
     if not args.check:
         PANELS.mkdir(exist_ok=True)
-    # Stable set IDs consumed by rtl/mame_loader.sv. Several machines
-    # have identical artwork but use different chips in a merged archive.
-    variants = {
-        "Grillo":        [(1, "snspellit")],
-        "DicteeMagique": [(2, "snspellfr")],
-        "Speak1980":     [(3, "snspell"), (7, "snspellub"), (8, "snspelluka")],
-        "SpeakJapan":    [(4, "snspelljp")],
-        "Speak1978":     [(5, "snspellua"), (6, "snspelluk"), (10, "snspellp")],
-        "SpeakSpain":    [(9, "snspellsp")],
-        "SpeakNRead":    [(11, "snread")],
-        "SpeakNMath":    [(12, "snmath"), (13, "snmatha"), (14, "snmathp")],
-    }
-    for model, sets in variants.items():
-        artwork = panel_artwork(model)
-        for set_id, name in sets:
-            data = b"SN2" + bytes([set_id]) + artwork
-            data += crc32(data).to_bytes(4, "little")
-            path = PANELS / (name + ".pnl")
-            if args.check:
-                if path.read_bytes() != data:
-                    raise SystemExit(f"Regenerate {path} with tools/panel_art.py")
-            else:
-                path.write_bytes(data)
+    artwork = {}
+    for model, (set_id, design, _) in MACHINES.items():
+        if design not in artwork:
+            artwork[design] = panel_artwork(design)
+        path = panel_path(model)
+        data = b"SN2" + bytes([set_id]) + artwork[design]
+        data += crc32(data).to_bytes(4, "little")
+        if args.check:
+            if path.read_bytes() != data:
+                raise SystemExit(f"Regenerate {path} with tools/panel_art.py")
+        else:
+            path.write_bytes(data)

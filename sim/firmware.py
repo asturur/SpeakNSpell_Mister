@@ -99,12 +99,11 @@ end)
 
 
 def main():
-    from mame_files import PANELS, transfers
+    from mame_files import MACHINES, transfers
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", default="snspellit", choices=sorted(p.stem for p in PANELS.glob("*.pnl")))
+    parser.add_argument("--model", default="snspellit", choices=sorted(MACHINES))
     parser.add_argument("--rompath", type=Path, default=Path.home() / ".mame/roms-local")
-    parser.add_argument("--merged", action="store_true", help="use merged parent ZIPs")
     parser.add_argument("--mame", type=Path, help="compare RTL audio with MAME 0.288")
     parser.add_argument("--wav", type=Path, help="save the TMS51xx output")
     parser.add_argument(
@@ -122,7 +121,7 @@ def main():
     with tempfile.TemporaryDirectory() as temp:
         work = Path(temp)
         try:
-            transfers(args.rompath, args.model, work, args.merged)
+            transfers(args.rompath, args.model, work)
         except (ValueError, OSError, BadZipFile) as exc:
             parser.error(str(exc))
         subprocess.run(

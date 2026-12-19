@@ -9,7 +9,8 @@ from zipfile import ZipFile
 from zlib import crc32
 
 from tools import package
-from sim.mame_files import PANELS, addons, transfers
+from tools.machines import MACHINES, panel_path
+from sim.mame_files import pickers, transfers
 
 
 class ReleaseTests(unittest.TestCase):
@@ -65,31 +66,57 @@ class ReleaseTests(unittest.TestCase):
         ))
         self.assertEqual(actual[0x5900:], b"\x00\x80" * 64)
 
+    def test_pickers(self):
+        menus = pickers()
+        self.assertEqual(len({slot for slot, _, _ in menus.values()}), len(menus))
+        self.assertEqual(set(menus), {panel_path(m).suffix[1:] for m in MACHINES})
+        for model in MACHINES:
+            panel = panel_path(model)
+            self.assertLessEqual(len(panel.stem), 28)
+            self.assertIn(" ", panel.stem)
+            slot, label, paths = menus[panel.suffix[1:]]
+            self.assertNotEqual(slot, 2)  # expansion module
+            self.assertLessEqual(len(label) + len("  *.PNL"), 28)
+            self.assertTrue(any(path.startswith(f"!roms/{model}.zip/") for path in paths))
+
     def test_merged_sets(self):
         # Distinct byte patterns expose accidental cross-loading between
         # variants that share artwork, a program or voice ROMs.
         self.compile_loader()
-        paths = addons(3) + addons(4)
-        self.assertEqual([Path(p).name for p in addons(3) + addons(4)[:13]],
-                         [Path(p).name for p in addons()[:38]])
+        paths = dict.fromkeys(path for _, _, group in pickers().values() for path in group)
         parts = {}
+        instructions = {}
         with ExitStack() as stack:
             archives = {
                 name: stack.enter_context(ZipFile(self.root / name, "w"))
                 for name in ("snspell.zip", "snmath.zip", "snread.zip")
             }
             for i, path in enumerate(paths, 1):
-                name, member = path[1:].split("/", 1)
+                name, member = path.removeprefix("!roms/").split("/", 1)
+                if name not in archives:
+                    continue
                 if member.endswith(".pla"):
                     inputs = 9 if "instr" in member else 6
                     outputs = 16 if "output" in member else 22
                     data = ("-" * inputs + " " + f"{i:0{outputs}b}"[::-1]).encode()
+                    if inputs == 9:
+                        instructions[name] = i
                 else:
-                    data = bytes([i]) * (4096 if i in (15, 16, 17, 18, 19, 31, 32, 33, 34, 35) else 16384)
+                    chip = Path(member).name
+                    short = chip.startswith(("tmc027", "cd27", "us")) or chip == "cd2614"
+                    data = bytes([i]) * (4096 if short else 16384)
                 archives[name].writestr(member, data)
                 parts[member] = data
 
         cases = {
+            "snspell": (2, "tmc0351n2l", "tmc0271h-n2l_fds", "tmc0352n2l"),
+            "snspellfr": (1, "snspellfr/cd2352", "snspellfr/cd2702an2l", None),
+            "snspellub": (6, "snspellub/cd2350a", "tmc0271h-n2l_fds", None),
+            "snspelluka": (7, "snspelluka/cd62175", "tmc0271h-n2l_fds", None),
+            "snspelluk": (2, "snspelluk/cd2303", "snspellua/tmc0271nl_dbs", "snspelluk/cd2304"),
+            "snspellsp": (5, "snspellsp/cd2319", "snspellsp/cd2701n2l_p", "snspellsp/cd2320"),
+            "snspelljp": (2, "snspelljp/cd2321", "tmc0271h-n2l_fds", "snspelljp/cd2322"),
+            "snmath": (4, "cd2392", "cd2704b-n2l", "cd2393"),
             "snspellit": (0, "snspellit/cd62190", "snspellfr/cd2702an2l", None),
             "snspellua": (2, "snspellp/tmc0351nl", "snspellua/tmc0271nl_dbs", "snspellp/tmc0352nl"),
             "snspellp": (2, "snspellp/tmc0351nl", "snspellp/us4189779", "snspellp/tmc0352nl"),
@@ -97,11 +124,12 @@ class ReleaseTests(unittest.TestCase):
             "snmathp": (4, "cd2392", "snmathp/us4946391_t2074", "cd2393"),
             "snread": (3, "cd2394a", "cd2705b-n2l", "cd2395a"),
         }
+        self.assertEqual(set(cases), set(MACHINES))
         for model, (machine, voice, program, second) in cases.items():
             with self.subTest(model=model):
                 work = self.root / model
                 work.mkdir()
-                transfers(self.root, model, work, merged=True)
+                transfers(self.root, model, work)
                 bank = parts[second] if second else b""
                 subprocess.run(
                     ["vvp", "-N", self.root / "run", f"+machine={machine}",
@@ -113,12 +141,12 @@ class ReleaseTests(unittest.TestCase):
                 self.assertEqual(actual[0x4000:0x5000], parts[program])
                 self.assertEqual(actual[0x5980:], bank)
                 # The Math and Read ZIPs contain their own copies of these PLAs.
-                instr = 20 if machine in (0, 2) else 41 if machine == 3 else 39
+                instr = instructions[next(name for name in archives if model.startswith(Path(name).stem))]
                 self.assertEqual(actual[0x5000:0x5800], instr.to_bytes(4, "little") * 512)
 
     def test_grillo_key_mask(self):
         # The panel mask replaces the original RTL key outlines.
-        pixels = (package.ROOT / "panels/snspellit.pnl").read_bytes()[196:-4]
+        pixels = panel_path("snspellit").read_bytes()[196:-4]
         for y in range(224):
             for x in range(320):
                 dx, dy = (x - 15) % 29, (y - 99) % 26
@@ -133,7 +161,7 @@ class ReleaseTests(unittest.TestCase):
 
     def test_invalid_panel(self):
         panel = self.root / "test.pnl"
-        valid = (package.ROOT / "panels/snspellit.pnl").read_bytes()
+        valid = panel_path("snspellit").read_bytes()
         panel.write_bytes(valid[:-1] + bytes([valid[-1] ^ 1]))
         with self.assertRaises(ValueError):
             package.check_panel(panel)
@@ -154,8 +182,8 @@ class ReleaseTests(unittest.TestCase):
                 path = f"LICENSES/{name}.txt"
                 self.assertEqual(archive.read(path), (package.ROOT / path).read_bytes())
             names = archive.namelist()
-            panels = {f"SD/games/SpeakNSpell/{p.name}" for p in PANELS.glob("*.pnl")}
+            panels = {f"SD/games/SpeakNSpell/{panel_path(m).name}" for m in MACHINES}
             self.assertEqual(len(panels), 14)
             self.assertEqual({name for name in names if name.startswith("SD/")},
-                             panels | {"SD/_Other/SpeakNSpell.rbf"})
+                             panels | {"SD/_Other/SpeakNSpell.rbf", "SD/games/SpeakNSpell/roms/"})
             self.assertTrue(all(name.startswith(("SD/", "LICENSE", "START-HERE")) for name in names))

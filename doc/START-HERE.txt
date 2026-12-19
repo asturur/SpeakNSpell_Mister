@@ -1,36 +1,30 @@
 SpeakNSpell for MiSTer
 
 1. Copy the contents of SD to the root of your MiSTer SD card.
-2. Put your original MAME ZIPs in games/SpeakNSpell beside the .pnl files.
-   For a split set, include the parent ZIP too. Keep all filenames intact.
-3. Open Other > SpeakNSpell. Choose the OSD entry for your ZIP layout
-   and select a panel from the machine list. Skip the ZIP directories.
+2. Place your original MAME ZIPs in games/SpeakNSpell/roms/
+3. Launch Other > SpeakNSpell. At OPEN OSD, press F12 or the menu button.
+   Choose Load machine, then a group and the machine name.
 
-   Merged Spell         snspell.zip for every Spell language and version
-   Merged Math / Read   snmath.zip for Math, snread.zip for Read
-   Load machine         split or non-merged ZIPs named after each machine
+Example for the Italian version
+   Load machine > Italian / French > Il Grillo Parlante (1983)
 
-For Il Grillo Parlante, select snspellit.pnl under Merged Spell with
-a merged snspell.zip. For a split set, add snspellit.zip and choose
-the same panel under Load machine. The panel and firmware load together.
-If LOAD ROM stays on screen, check the OSD entry and the ZIP contents.
+Merged sets
+   snspell.zip   All spelling machines, including localized versions
+   snmath.zip    Speak & Math
+   snread.zip    Speak & Read
 
-Machine names                    Split parent
-snspell     US 1980              -
-snspellua   US 1978              snspell.zip
-snspelluk   UK 1978              snspell.zip
-snspellp    US patent            snspell.zip
-snspellub   US 1981              snspell.zip
-snspelluka  UK 1981              snspell.zip
-snspelljp   Japan 1980           snspell.zip
-snspellsp   Spanish prototype    snspell.zip
-snspellfr   La Dictee Magique    snspell.zip
-snspellit   Il Grillo Parlante   snspell.zip
-snread      Speak & Read         -
-snmath      Speak & Math 1980    -
-snmatha     Speak & Math 1984    snmath.zip
-snmathp     Math patent          snmath.zip
+For split sets, include the family ZIP above and the machine ZIP below.
+For non-merged sets, only the machine ZIP is needed.
 
-Merged ZIPs need the MAME clone subdirectories and shared chip names.
-Use the matching panels from this release. 7z archives are unsupported.
-You can remove panels for machines you don't own to shorten the list.
+   Il Grillo Parlante    snspellit.zip     US 1978       snspellua.zip
+   La Dictee Magique     snspellfr.zip     UK 1978       snspelluk.zip
+   Spanish prototype     snspellsp.zip     US 1980       snspell.zip
+   US patent             snspellp.zip      Japan 1980    snspelljp.zip
+   Speak & Read          snread.zip        US 1981       snspellub.zip
+   Math 1980             snmath.zip        UK 1981       snspelluka.zip
+   Math 1984             snmatha.zip       Math patent   snmathp.zip
+
+Keep the panel extensions and ZIP member paths intact. Remove old
+short-name panels when upgrading. If LOAD ROM stays on screen, check
+the roms folder, the ZIP names and the shared chips. Then reselect the
+machine. The loader cannot read 7z archives.

@@ -1,53 +1,41 @@
 # Install SpeakNSpell on MiSTer
 
-Use an RBF with **Merged Spell** in the OSD and its matching [panels](../panels/). The older `SpeakNSpell_20261217.rbf` predates ZIP loading.
+1. Copy the RBF to `_Other/` and the [panels](../panels/) you want to `games/SpeakNSpell/`. With a packaged release, copy the contents of `SD/` to the SD card root.
+2. Put your original MAME ZIPs in **`games/SpeakNSpell/roms/`**. Keep the filenames and internal directories intact.
+3. Launch **Other → SpeakNSpell**. At **OPEN OSD**, press F12 or the MiSTer menu button. Choose **Load machine**, then a group and a machine by name. The panel and firmware load together.
 
-1. Copy the RBF to `_Other/` and the panels for the machines you want to `games/SpeakNSpell/`. With a packaged release, copy the contents of `SD/` to the SD card root.
-2. Put your original MAME ZIPs beside the panels. Keep the filenames and internal directories intact. No preparation script is needed.
-3. Open **Other → SpeakNSpell**, choose the OSD entry below and select the machine’s `.pnl` file. Skip any ZIP directories the picker shows. The panel selects the keyboard, display, speech chip, program and vocabulary.
-
-| ZIP layout | OSD entry | Files needed beside the panel |
-| --- | --- | --- |
-| Merged Speak & Spell, including localized versions | **Merged Spell** | `snspell.zip` |
-| Merged Speak & Math | **Merged Math / Read** | `snmath.zip` |
-| Speak & Read | **Merged Math / Read** or **Load machine** | `snread.zip` |
-| Split | **Load machine** | Machine ZIP and any parent listed below |
-| Non-merged | **Load machine** | Self-contained machine ZIP |
-
-For example, to start Il Grillo Parlante with a merged set, choose **Merged Spell → snspellit**. Only these files are needed.
+For example, choose **Load machine → Italian / French → Il Grillo Parlante (1983)** with these files.
 
 ```text
 _Other/SpeakNSpell.rbf
-games/SpeakNSpell/snspellit.pnl
-games/SpeakNSpell/snspell.zip
+games/SpeakNSpell/Il Grillo Parlante (1983).pnl
+games/SpeakNSpell/roms/snspell.zip
 ```
 
-With a split set, also copy `snspellit.zip` and choose **Load machine → snspellit** instead.
-
-**Reset** keeps the current machine. To switch, select another panel under the appropriate entry. All entries use the same panel folder. Choosing a panel from the wrong family can leave **LOAD ROM** on screen.
+**Upgrading** — Replace the old RBF and short-name panels such as `snspellit.pnl`. Move the ZIPs into `roms/`. The panel extensions filter the lists in MiSTer. Keep them intact. **Reset** keeps the current machine.
 
 ## Supported models
 
-The merged entries expect MAME’s clone subdirectories and shared chip paths. For example, the Italian voice is at `snspellit/cd62190` inside `snspell.zip`, while the shared controller is at `snspellfr/cd2702an2l`. Other merged layouts with different paths may fail. Split and non-merged sets use chip names at the archive root. MiSTer requires ZIP archives. It cannot read `.7z` files here.
+With **merged sets**, one ZIP covers each family. Use `snspell.zip` for all spelling machines, including the localized versions, `snmath.zip` for Math and `snread.zip` for Read. MiSTer expects MAME clone subdirectories. For example, the Italian voice is at `snspellit/cd62190` and the controller is at `snspellfr/cd2702an2l` in `snspell.zip`.
 
-The ZIP columns below apply to **Load machine**. With merged sets, use the family ZIP above and select the same panel name.
+With **non-merged sets**, use the machine ZIP in the table. With **split sets**, include the parent as well. Both use chip names at the archive root. The menu is the same for all layouts. MiSTer requires ZIP archives here and cannot open `.7z` files.
 
-| Select | Machine | MAME ZIP | Extra ZIP for split sets |
+| Load machine group | Machine | Machine ZIP | Split parent |
 | --- | --- | --- | --- |
-| `snspell` | US 1980 | `snspell.zip` | — |
-| `snspellua` | US 1978 | `snspellua.zip` | `snspell.zip` |
-| `snspelluk` | UK 1978 | `snspelluk.zip` | `snspell.zip` |
-| `snspellp` | US patent | `snspellp.zip` | `snspell.zip` |
-| `snspellub` | US 1981 | `snspellub.zip` | `snspell.zip` |
-| `snspelluka` | UK 1981 | `snspelluka.zip` | `snspell.zip` |
-| `snspelljp` | Japan 1980 | `snspelljp.zip` | `snspell.zip` |
-| `snspellsp` | Spanish prototype | `snspellsp.zip` | `snspell.zip` |
-| `snspellfr` | La Dictée Magique | `snspellfr.zip` | `snspell.zip` |
-| `snspellit` | Il Grillo Parlante | `snspellit.zip` | `snspell.zip` |
-| `snread` | Speak & Read | `snread.zip` | — |
-| `snmath` | Speak & Math 1980 | `snmath.zip` | — |
-| `snmatha` | Speak & Math 1984 | `snmatha.zip` | `snmath.zip` |
-| `snmathp` | Speak & Math patent | `snmathp.zip` | `snmath.zip` |
+| Italian / French | Il Grillo Parlante (1983) | `snspellit.zip` | `snspell.zip` |
+| Italian / French | La Dictée Magique (1981) | `snspellfr.zip` | `snspell.zip` |
+| Speak & Spell 1978 | US 1978 | `snspellua.zip` | `snspell.zip` |
+| Speak & Spell 1978 | UK 1978 | `snspelluk.zip` | `snspell.zip` |
+| Speak & Spell 1980-81 | US 1980 | `snspell.zip` | — |
+| Speak & Spell 1980-81 | Japan 1980 | `snspelljp.zip` | `snspell.zip` |
+| Speak & Spell 1980-81 | US 1981 | `snspellub.zip` | `snspell.zip` |
+| Speak & Spell 1980-81 | UK 1981 | `snspelluka.zip` | `snspell.zip` |
+| Spell Spanish/Patent | Spanish prototype | `snspellsp.zip` | `snspell.zip` |
+| Spell Spanish/Patent | US patent | `snspellp.zip` | `snspell.zip` |
+| Speak & Math | 1980 | `snmath.zip` | — |
+| Speak & Math | 1984 | `snmatha.zip` | `snmath.zip` |
+| Speak & Math | US patent | `snmathp.zip` | `snmath.zip` |
+| Speak & Read | 1980 | `snread.zip` | — |
 
 ### Patent versions
 
@@ -118,6 +106,6 @@ The serial bus tests use synthetic module data. Actual cartridges and the Italia
 
 ### Firmware status
 
-If **LOAD ROM** stays on screen, check the OSD entry, panel version, ZIP, shared parent chips and archive layout. Select the panel again after fixing the files. If the VFD appears on black, replace the panel with a fresh copy. The FPGA does no ROM checksum checks.
+If **LOAD ROM** stays on screen, check that the panel has a sibling `roms/` folder containing the required ZIPs and shared chips. Select the panel again after fixing the files. If the VFD appears on black, replace the panel with a fresh copy. The FPGA does no ROM checksum checks.
 
 **Display → All segments** lights all connected grids for a display check.
