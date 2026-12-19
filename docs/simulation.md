@@ -36,6 +36,16 @@ The [testbench](../sim/firmware_tb.sv) records the board’s 8 kHz mono output f
 
 The optional audio comparison compensates for MAME’s half gain and reports the RMS difference in 25 ms frame levels. This number is informational. Firmware tests check for startup speech, continuing speech after Go and the expected display and power behavior.
 
+### Italian dictation sample
+
+Run the Italian firmware through two words to record “Ora scrivi e controlla … buco” at 8 kHz, mono, 16-bit. Add `--mame ../mame/mame288` to compare the same passage with MAME.
+
+```sh
+python3 sim/firmware.py --buco --wav output_files/Grillo-Buco.wav
+```
+
+The test presses Via at sample 7,504 (938 ms), types BACO and presses Controllo. It checks the speech ROM addresses for BACO (`0x2c1a`), the follow-up prompt (`0x377a`) and BUCO (`0x2be1`). The WAV contains samples 73,500 through 99,999 of the board output, starting in the pause after “Esatto”.
+
 ### Serial memory
 
 The [synthetic test](../sim/vsm_tb.sv) in `./sim/test.sh` exercises the 16-clock direct fetch, 64-clock branch, serial and parallel transfers, chip selection and cartridge mapping. The [speech probe](../sim/speech_probe.sv) checks CTL direction, TEST TALK, RESET and resuming a partial frame. It checks that the TMC0281D combines the later energy scale with the early K1 and chirp tables. For each chip, the probe checks energy writes and pitch reset after one or two unvoiced frames followed by silence. It verifies the [TMC0281 hold](../doc/CHIPS.md#interpolation-by-revision) through IP7 and release at IP0.

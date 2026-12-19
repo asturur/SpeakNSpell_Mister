@@ -104,7 +104,43 @@ task press(input [8:0] code);
 	end
 endtask
 
-initial begin
+// The Italian game chooses its word list from the timing of VIA.
+// Check the serial ROM address at SPEAK so a different list fails the recording.
+task expect_speech(input [17:0] address);
+	begin
+		while (!dut.speech.speak) @(negedge clk);
+		if (dut.voice_memory.vsm.address !== address)
+			$fatal(1, "expected speech at %h, got %h", address, dut.voice_memory.vsm.address);
+		@(negedge clk);
+	end
+endtask
+
+task record_buco;
+	begin
+		while (samples < 7504) @(negedge clk);
+		select_key(1); // VIA at 938 ms
+		expect_speech(18'h2c1a); // BACO
+		while (samples < 33790) @(negedge clk);
+		press(9'h032); // B
+		while (samples < 42190) @(negedge clk);
+		press(9'h01c); // A
+		while (samples < 50590) @(negedge clk);
+		press(9'h021); // C
+		while (samples < 58990) @(negedge clk);
+		press(9'h044); // O
+		while (samples < 67390) @(negedge clk);
+		press(9'h05a); // Controllo
+		expect_speech(18'h377a); // Ora scrivi e controlla
+		expect_speech(18'h2be1); // BUCO
+		while (samples < 100000) @(negedge clk);
+		if (dut.speech.active) $fatal(1, "unfinished BUCO recording");
+		$fclose(pcm);
+		$display("PASS Grillo BACO, Controllo and BUCO");
+		$finish;
+	end
+endtask
+
+initial begin : run_firmware
 	if (!$value$plusargs("image=%s", path)) $fatal(1, "expected +image=...");
 	if (!$value$plusargs("model=%s", model)) $fatal(1, "expected +model=...");
 	us81 = model == "snspellub";
@@ -133,6 +169,10 @@ initial begin
 	load();
 	// A pending OSD choice must not affect playback, wake or OSD reset.
 	machine = math ? 3'd0 : 3'd4;
+	if ($test$plusargs("buco")) begin
+		record_buco();
+		disable run_firmware;
+	end
 	while (samples < 12000) @(negedge clk);
 	if (visible !== prompt || voice < 4000) $fatal(1, "boot prompt or startup speech %h", visible);
 	if (math) begin

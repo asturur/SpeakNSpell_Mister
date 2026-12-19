@@ -13,19 +13,30 @@ from pathlib import Path
 from zipfile import BadZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
+BUCO_START = 73500  # Quiet interval between "Esatto" and the next prompt, at 8 kHz.
 
 
-def compare(work, mame, rompath, audio, model):
-    # Schedule Go one frame ahead of the RTL press (MAME 0.288).
+def compare(work, mame, rompath, audio, model, buco=False):
+    # Schedule the keys one frame ahead of the RTL presses (MAME 0.288).
     start = 245 if model.startswith(("snmath", "snread")) else 89
     row, mask = (3, 4) if model.startswith("snmath") else (7, 2)
+    keys = [(start, row, mask)]
+    if buco:
+        # VIA, B, A, C, O, Controllo
+        keys = [(55, 7, 2), (252, 0, 2), (315, 0, 1), (378, 0, 4), (441, 2, 16), (504, 5, 16)]
+    events = ", ".join(f"{{{frame},{row},{mask}}}" for frame, row, mask in keys)
+    offset = BUCO_START if buco else 0
     (work / "via.lua").write_text(f"""
 local frame = 0
-local via = manager.machine.ioport.ports[":IN.{row}"]:field({mask})
+local keys = {{{events}}}
 subscribe = emu.add_machine_frame_notifier(function()
     frame = frame + 1
-    if frame == {start} then via:set_value(1) end
-    if frame == {start + 6} then via:clear_value() end
+    for _, key in ipairs(keys) do
+        if frame == key[1] or frame == key[1] + 6 then
+            local field = manager.machine.ioport.ports[":IN." .. key[2]]:field(key[3])
+            if frame == key[1] then field:set_value(1) else field:clear_value() end
+        end
+    end
 end)
 """)
     subprocess.run(
@@ -45,7 +56,7 @@ end)
             "8000",
             "-nothrottle",
             "-seconds_to_run",
-            str(1 + len(audio) // 16000),
+            str(1 + (offset + len(audio) // 2) // 8000),
             "-keyboardprovider",
             "none",
             "-skip_gameinfo",
@@ -66,6 +77,7 @@ end)
             2,
         ):
             raise SystemExit("Expected 8 kHz mono 16-bit MAME audio")
+        reference.setpos(offset)
         expected = reference.readframes(len(audio) // 2)
     if len(expected) != len(audio):
         raise SystemExit("Short MAME recording")
@@ -97,8 +109,13 @@ def main():
     parser.add_argument("--rompath", type=Path, default=pack_rom.ROMPATH)
     parser.add_argument("--mame", type=Path, help="compare RTL audio with MAME 0.288")
     parser.add_argument("--wav", type=Path, help="save the TMS51xx output")
+    parser.add_argument(
+        "--buco", action="store_true", help="record Grillo's second prompt and BUCO"
+    )
     parser.add_argument("--trace", action="store_true")
     args = parser.parse_args()
+    if args.buco and args.model != "snspellit":
+        parser.error("--buco requires the Italian model (snspellit)")
     sources = [
         line.split()[3]
         for line in (ROOT / "files.qip").read_text().splitlines()
@@ -149,18 +166,24 @@ def main():
         ]
         if args.trace:
             command.append("+trace")
+        if args.buco:
+            command.append("+buco")
         subprocess.run(command, cwd=work, check=True)
         audio = recording.read_bytes()
         samples = 64000 if args.model.startswith(("snmath", "snread")) else 49000
+        if args.buco:
+            samples = 100000
         if len(audio) != samples * 2:
             raise SystemExit("Unexpected RTL recording length")
+        if args.buco:
+            audio = audio[BUCO_START * 2 :]
         if args.wav:
             args.wav.parent.mkdir(parents=True, exist_ok=True)
             with wave.open(str(args.wav), "wb") as out:
                 out.setparams((1, 2, 8000, 0, "NONE", ""))
                 out.writeframes(audio)
         if args.mame:
-            compare(work, args.mame, args.rompath, audio, args.model)
+            compare(work, args.mame, args.rompath, audio, args.model, args.buco)
 
 
 if __name__ == "__main__":
