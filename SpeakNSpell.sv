@@ -57,8 +57,10 @@ assign BUTTONS   = 0;
 localparam CONF_STR = {
     "SpeakNSpell;;",
     "-,Speak & Spell / Read / Math;",
-    "FC0,SNS,Load machine;",
+    "O[14:12],Machine,Grillo,Dictee Magique,Speak n Spell,Speak n Read,Speak n Math,Speak n Spell ES,Spell US 1981,Spell UK 1981;",
+    "F1,BIN,Load firmware;",
     "F2,VSMBIN,Load module;",
+    "F3,PNL,Load panel;",
     "O[122:121],Aspect ratio,Original,Full Screen,[ARC1],[ARC2];",
     "O[7:4],CRT H offset,0,+1,+2,+3,+4,+5,+6,+7,-8,-7,-6,-5,-4,-3,-2,-1;",
     "O[11:8],CRT V offset,0,+1,+2,+3,+4,+5,+6,+7,-8,-7,-6,-5,-4,-3,-2,-1;",
@@ -123,58 +125,51 @@ wire         reset = RESET | ~locked | status[0] | buttons[1];
 wire [143:0] digits;
 wire         eight_digits, read_mode, spanish;
 
-// FC0 and boot.rom both use slot zero. Module extensions share slot two.
-wire preset_download = ioctl_download && ioctl_index[7:0] == 0;
-wire module_download = ioctl_download && ioctl_index[5:0] == 2;
-wire panel_download;
-wire [26:0] panel_addr;
-
 grillo grillo(
-    .clk            ( clk_sys         ),
-    .reset          ( reset           ),
-    .ps2_key        ( ps2_key         ),
-    .panel_download ( panel_download  ),
-    .panel_addr     ( panel_addr      ),
-    .pad            ( joystick[7:0]   ),
-    .focus          ( focus           ),
-    .pressed        ( pressed         ),
-    .cart_download  ( module_download ),
-    .download       ( preset_download ),
-    .wr             ( ioctl_wr        ),
-    .addr           ( ioctl_addr      ),
-    .data           ( ioctl_dout      ),
-    .eight_digits   ( eight_digits    ),
-    .read_mode      ( read_mode       ),
-    .spanish        ( spanish         ),
-    .digits         ( digits          ),
-    .powered        ( LED_USER        ),
-    .audio          ( audio           )
+    .clk           ( clk_sys                                 ),
+    .reset         ( reset                                   ),
+    .ps2_key       ( ps2_key                                 ),
+    .machine       ( status[14:12]                           ),
+    .pad           ( joystick[7:0]                           ),
+    .focus         ( focus                                   ),
+    .pressed       ( pressed                                 ),
+    .cart_download ( ioctl_download && ioctl_index[7:0] == 2 ),
+    .download      ( ioctl_download && ioctl_index[7:0] == 1 ),
+    .wr            ( ioctl_wr                                ),
+    .addr          ( ioctl_addr                              ),
+    .data          ( ioctl_dout                              ),
+    .eight_digits  ( eight_digits                            ),
+    .read_mode     ( read_mode                               ),
+    .spanish       ( spanish                                 ),
+    .digits        ( digits                                  ),
+    .powered       ( LED_USER                                ),
+    .audio         ( audio                                   )
 );
 
 grillo_video video(
-    .panel_download ( panel_download                     ),
-    .panel_clear    ( preset_download && !panel_download ),
-    .io_wr          ( ioctl_wr                           ),
-    .io_addr        ( panel_addr                         ),
-    .io_data        ( ioctl_dout                         ),
-    .clk            ( clk_sys                            ),
-    .scandouble     ( forced_scandoubler                 ),
-    .hoffset        ( status[7:4]                        ),
-    .voffset        ( status[11:8]                       ),
-    .gamma_bus      ( gamma_bus                          ),
-    .video_clk      ( CLK_VIDEO                          ),
-    .sl             ( VGA_SL                             ),
-    .focus          ( focus                              ),
-    .pressed        ( pressed                            ),
-    .eight_digits   ( eight_digits                       ),
-    .read_mode      ( read_mode                          ),
-    .spanish        ( spanish                            ),
-    .digits         ( status[2] ? {144{1'b1}} : digits   ),
-    .ce_pix         ( CE_PIXEL                           ),
-    .hs             ( VGA_HS                             ),
-    .vs             ( VGA_VS                             ),
-    .de             ( VGA_DE                             ),
-    .rgb            ( {VGA_R, VGA_G, VGA_B}              )
+    .panel_download ( ioctl_download && ioctl_index[7:0] == 3 ),
+    .panel_clear    ( ioctl_download && ioctl_index[7:0] == 1 ),
+    .io_wr          ( ioctl_wr                                ),
+    .io_addr        ( ioctl_addr                              ),
+    .io_data        ( ioctl_dout                              ),
+    .clk            ( clk_sys                                 ),
+    .scandouble     ( forced_scandoubler                      ),
+    .hoffset        ( status[7:4]                             ),
+    .voffset        ( status[11:8]                            ),
+    .gamma_bus      ( gamma_bus                               ),
+    .video_clk      ( CLK_VIDEO                               ),
+    .sl             ( VGA_SL                                  ),
+    .focus          ( focus                                   ),
+    .pressed        ( pressed                                 ),
+    .eight_digits   ( eight_digits                            ),
+    .read_mode      ( read_mode                               ),
+    .spanish        ( spanish                                 ),
+    .digits         ( status[2] ? {144{1'b1}} : digits        ),
+    .ce_pix         ( CE_PIXEL                                ),
+    .hs             ( VGA_HS                                  ),
+    .vs             ( VGA_VS                                  ),
+    .de             ( VGA_DE                                  ),
+    .rgb            ( {VGA_R, VGA_G, VGA_B}                   )
 );
 
 endmodule

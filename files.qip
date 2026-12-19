@@ -14,7 +14,6 @@ set_global_assignment -name SYSTEMVERILOG_FILE rtl/tms6100.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/grillo_vsm.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/grillo_pad.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/grillo_keyboard.sv
-set_global_assignment -name SYSTEMVERILOG_FILE rtl/sns_loader.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/grillo.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/panel_rom.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/vfd_video.sv

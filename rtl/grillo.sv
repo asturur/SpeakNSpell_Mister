@@ -3,8 +3,7 @@ module grillo (
 	input          clk,
 	input          reset,
 	input   [10:0] ps2_key,
-	output         panel_download,
-	output  [26:0] panel_addr,
+	input    [2:0] machine,
 	input    [7:0] pad,
 	output   [5:0] focus,
 	output  [39:0] pressed,
@@ -44,28 +43,17 @@ always @(posedge clk)
 wire [39:0] pad_keys;
 wire wake;
 
-// Machine IDs are part of the SNS1 file format.
+// Machine order follows CONF_STR. OSD changes apply to the next BIN.
 localparam [2:0] GRILLO = 0, DICTEE = 1, SPELL = 2, READ_UNIT = 3, MATH = 4,
                  SPANISH = 5, SPELL_US81 = 6, SPELL_UK81 = 7;
-wire [2:0] selected;
-wire firmware, firmware_wr;
-wire [26:0] firmware_addr;
-wire two_banks = selected == SPELL || selected == SPANISH || selected == READ_UNIT || selected == MATH;
-
-sns_loader loader(
-    .clk            ( clk            ),
-    .download       ( download       ),
-    .wr             ( wr             ),
-    .addr           ( addr           ),
-    .data           ( data           ),
-    .two_banks      ( two_banks      ),
-    .machine        ( selected       ),
-    .ready          ( firmware       ),
-    .firmware_wr    ( firmware_wr    ),
-    .firmware_addr  ( firmware_addr  ),
-    .panel_download ( panel_download ),
-    .panel_addr     ( panel_addr     )
-);
+reg [2:0] selected = GRILLO;
+reg downloading = 0;
+reg firmware = 0;
+always @(posedge clk) begin
+	downloading <= download;
+	if (download && !downloading) selected <= machine;
+	if (download && wr) firmware <= 1;
+end
 
 import tms51xx_pkg::*;
 chip_t speech_chip;
@@ -81,9 +69,10 @@ assign spanish = selected == SPANISH;
 assign read_mode = selected == READ_UNIT;
 wire math_mode = selected == MATH;
 assign eight_digits = selected != GRILLO && !math_mode && !read_mode;
+wire two_banks = selected == SPELL || spanish || read_mode || math_mode;
 
 wire load_cart = cart_download && firmware && !math_mode;
-wire restart = reset || download || load_cart;
+wire restart = reset || download || downloading || load_cart;
 grillo_pad navigator(
     .math_mode ( math_mode ),
     .spanish   ( spanish   ),
@@ -114,18 +103,18 @@ wire [3:0] rom_add, ctl, ctl_out, ctl_oe;
 wire run = firmware && powered && !restart;
 
 tms0270 cpu(
-    .clk    ( clk                                     ),
-    .reset  ( !run                                    ),
-    .ce     ( ce_320k                                 ),
-    .wr     ( firmware_wr && firmware_addr < 27'h5980 ),
-    .addr   ( firmware_addr[14:0]                     ),
-    .data   ( data                                    ),
-    .k      ( k                                       ),
-    .r      ( r                                       ),
-    .o      ( o                                       ),
-    .ctl    ( ctl                                     ),
-    .pdc    ( pdc                                     ),
-    .ctl_in ( ctl_out & ctl_oe                        )
+    .clk    ( clk                               ),
+    .reset  ( !run                              ),
+    .ce     ( ce_320k                           ),
+    .wr     ( download && wr && addr < 27'h5980 ),
+    .addr   ( addr[14:0]                        ),
+    .data   ( data                              ),
+    .k      ( k                                 ),
+    .r      ( r                                 ),
+    .o      ( o                                 ),
+    .ctl    ( ctl                               ),
+    .pdc    ( pdc                               ),
+    .ctl_in ( ctl_out & ctl_oe                  )
 );
 
 wire ce_sample, rom_rise, rom_fall;
@@ -152,17 +141,14 @@ tms51xx speech(
 );
 assign audio = run ? pcm : 16'sd0;
 
-wire [26:0] vsm_addr = load_cart ? addr : firmware_addr;
-wire vsm_wr = load_cart ? wr : firmware_wr;
-
 grillo_vsm voice_memory(
     .clk           ( clk       ),
     .reset         ( !run      ),
     .two_banks     ( two_banks ),
     .download      ( download  ),
     .cart_download ( load_cart ),
-    .wr            ( vsm_wr    ),
-    .addr          ( vsm_addr  ),
+    .wr            ( wr        ),
+    .addr          ( addr      ),
     .data          ( data      ),
     .rise          ( rom_rise  ),
     .fall          ( rom_fall  ),

@@ -56,7 +56,6 @@ snread*.7z
 *.vsm
 *.rom
 *.bin
-*.[sS][nN][sS]
 
 # Simulation and development
 *.vcd
