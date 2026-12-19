@@ -43,7 +43,7 @@ always @(posedge clk)
 wire [39:0] pad_keys;
 wire wake;
 
-// Machine order follows CONF_STR. OSD changes apply to the next BIN.
+// The board is identified during the chip transfers and held across reset.
 localparam [2:0] GRILLO = 0, DICTEE = 1, SPELL = 2, READ_UNIT = 3, MATH = 4,
                  SPANISH = 5, SPELL_US81 = 6, SPELL_UK81 = 7;
 reg [2:0] selected = GRILLO;
@@ -51,7 +51,7 @@ reg downloading = 0;
 reg firmware = 0;
 always @(posedge clk) begin
 	downloading <= download;
-	if (download && !downloading) selected <= machine;
+	if (download) selected <= machine;
 	if (download && wr) firmware <= 1;
 end
 
@@ -201,7 +201,7 @@ always @(posedge clk) begin
 end
 
 always @(posedge clk) begin
-	if (!firmware) digits <= LOAD_ROM;
+	if (!firmware || download) digits <= LOAD_ROM;
 	else if (!run) digits <= 0;
 	else if (refresh) digits <= filament ? lit : 144'd0;
 end

@@ -137,9 +137,11 @@ The family page gives 350 kHz as typical. The core divides the 640 kHz speech cl
 | tms0270_cd2702_output.pla | 1246 | 2478c595 |
 | cd62190 | 16384 | 63832002 |
 
-### MiSTer image
+### MiSTer loader memory map
 
-[The packer](../tools/pack_rom.py) selects parts by CRC32 across the set and its parent. The table shows the Italian image. The parent archive has the required output PLA under a different name. The instruction and output tables use first-column bit zero. The microinstruction table reverses its input lines and inverts active-low outputs with mask `43fc3`.
+MiSTer Main uses [the OSD file list](../SpeakNSpell.sv) to read chips by filename from the selected set or its parent. For merged ZIPs the panel ID selects the required chips, including any stored under another variant’s directory. The Italian split set uses the parent’s `tms0270_tmc271h_output.pla` for the CD2702 output table. The [PLA reader](../rtl/pla_loader.sv) combines all matching product terms for each address. The instruction and output tables use first-column bit zero. The microinstruction table reverses its input lines and inverts active-low outputs with mask `43fc3`.
+
+The [loader](../rtl/mame_loader.sv) writes the following internal addresses. Each ZIP member is transferred separately.
 
 | Offset | Content | Encoding |
 | --- | --- | --- |
@@ -148,11 +150,11 @@ The family page gives 350 kHz as typical. The core divides the 640 kHz speech cl
 | 5000 | Instruction decode | 512 little-endian 22-bit words in 32 bits |
 | 5800 | Microinstructions | 64 little-endian 22-bit words in 32 bits |
 | 5900 | Output decode | 64 little-endian 16-bit words |
-| 5980 | Second voice bank on two-ROM models | 16,384 bytes, mapped at 0x4000 on the serial bus |
+| 5980 | Second voice bank on two-ROM models | 16,384 bytes at serial address 0x4000, or 4,096 bytes mirrored four times for Math 1984 |
 
 ### Cyclone V synthesis
 
-Yosys 0.71 mapped the current `grillo` module to 1,334 flip-flops, 57 M10K blocks, 4 MLABs and no DSP multipliers. The voice memory uses 48 of the M10Ks. These figures exclude video and the MiSTer framework.
+Before ZIP support, Yosys 0.71 mapped the `grillo` module to 1,334 flip-flops, 57 M10K blocks, 4 MLABs and no DSP multipliers. The voice memory uses 48 of the M10Ks. These figures exclude video and the MiSTer framework.
 
 The [hosted Quartus 17.0.2 build of `2fff8c6`](https://github.com/asturur/SpeakNSpell_Mister/actions/runs/49763744859) with seed 1 used 9,762 of 41,910 ALMs and 1,420,510 of 5,662,720 block memory bits for the full system. Worst setup slack was +0.446 ns and worst hold slack was +0.243 ns. Quartus reported width warnings for unsized constants in the frame and lookup code. The table test checks the resulting ten-bit encodings.
 

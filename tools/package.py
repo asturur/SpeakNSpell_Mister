@@ -2,15 +2,22 @@
 
 import argparse
 from pathlib import Path
-from xml.etree.ElementTree import ParseError
-from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
-
-if __package__:
-    from .prepare_sd import read_launchers
-else:
-    from prepare_sd import read_launchers
+from zipfile import ZIP_DEFLATED, ZipFile
+from zlib import crc32
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
+def check_panel(path):
+    data = path.read_bytes()
+    if (
+        len(data) != 71880
+        or data[:3] != b"SN2"
+        or not 1 <= data[3] <= 14
+        or crc32(data[:-4]) != int.from_bytes(data[-4:], "little")
+        or max(data[196:-4]) >= 128
+    ):
+        raise ValueError(f"Invalid panel {path}")
 
 
 def package(rbf, output):
@@ -18,29 +25,20 @@ def package(rbf, output):
         raise ValueError(f"Expected a compiled .rbf file at {rbf}")
     if output.suffix.lower() != ".zip":
         raise ValueError("Use a .zip output filename.")
-    releases = ROOT / "releases"
-    launchers = read_launchers(releases)
-    assets = {asset for pair in launchers.values() for asset in pair}
+    panels = sorted((ROOT / "panels").glob("sn*.pnl"))
+    if not panels:
+        raise ValueError("Missing machine panels")
+    for panel in panels:
+        check_panel(panel)
     output.parent.mkdir(parents=True, exist_ok=True)
     with ZipFile(output, "w", ZIP_DEFLATED) as archive:
         archive.write(rbf, "SD/_Other/SpeakNSpell.rbf")
-        archive.writestr("ROMs/", b"")
-        for file in ("LICENSE", "tools/pack_rom.py", "tools/prepare_sd.py"):
-            archive.write(ROOT / file, file)
+        for panel in panels:
+            archive.write(panel, f"SD/games/SpeakNSpell/{panel.name}")
+        archive.write(ROOT / "LICENSE", "LICENSE")
         for notice in sorted((ROOT / "LICENSES").glob("*.txt")):
             archive.write(notice, notice.relative_to(ROOT))
         archive.write(ROOT / "doc/START-HERE.txt", "START-HERE.txt")
-        for file in sorted(assets):
-            archive.write(file, file.relative_to(ROOT))
-        command = ZipInfo("Prepare.command")
-        command.create_system = 3
-        command.external_attr = 0o100755 << 16
-        archive.writestr(
-            command, '#!/bin/sh\ncd "$(dirname "$0")" || exit 1\npython3 tools/prepare_sd.py\n'
-        )
-        archive.writestr(
-            "Prepare.bat", '@echo off\r\ncd /d "%~dp0"\r\npy -3 tools\\prepare_sd.py\r\npause\r\n'
-        )
 
 
 if __name__ == "__main__":
@@ -53,5 +51,5 @@ if __name__ == "__main__":
     try:
         package(args.rbf, args.output)
         print(args.output)
-    except (ValueError, OSError, ParseError) as error:
+    except (ValueError, OSError) as error:
         parser.error(str(error))

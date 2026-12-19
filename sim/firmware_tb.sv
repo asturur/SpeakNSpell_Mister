@@ -1,19 +1,20 @@
 module firmware_tb;
 import tms51xx_pkg::*;
 chip_t expected_chip;
-reg clk = 0, reset = 1, download = 0, wr = 0;
+reg clk = 0, reset = 1;
+wire download, wr;
 reg cart_download = 0;
-reg [2:0] machine;
+wire [2:0] machine;
 reg [10:0] ps2 = 0;
 reg [7:0] pad = 0;
 wire [5:0] focus;
-reg [26:0] addr = 0;
-reg [7:0] data;
+wire [26:0] addr;
+wire [7:0] data;
 wire [143:0] digits;
 wire powered, eight_digits, read_mode, spanish_mode;
 bit english, spanish, french, reading, math, math84, math_patent, us81, uk81;
 string model;
-integer size;
+bit single_bank;
 wire signed [15:0] audio;
 always #1 clk = ~clk;
 grillo dut (
@@ -25,9 +26,9 @@ grillo dut (
 	.wr(wr), .addr(addr), .data(data)
 );
 
-integer fd, pcm, i;
+integer pcm;
 string path;
-reg [7:0] image [0:39295];
+loader_driver driver(.*);
 integer samples = 0;
 integer transfers = 0;
 integer voice = 0;
@@ -59,20 +60,10 @@ wire [143:0] prompt = reading ? 144'h0000_0000_0000_0000_0000_0000_00f3_00f7_140
                            144'h0000_00f7_0000_0309_1430_0309_20f3_0039_00ed;
 task load;
 	begin
-		download = 1;
-		repeat (3) @(negedge clk);
-		for (i = 0; i < size; i = i+1) begin
-			wr = 1;
-			addr = i[26:0];
-			data = image[i];
-			@(negedge clk);
-			wr = 0;
-			@(negedge clk);
-		end
-		download = 0;
-		repeat (3) @(negedge clk);
+		driver.send_files("");
+		if (download) $fatal(1, "Missing chips for %s. Check the set and parent ZIPs", model);
 		if (!dut.run || dut.speech.chip !== expected_chip ||
-		    dut.two_banks !== (size == 39296) || dut.math_mode !== math ||
+		    dut.two_banks !== !single_bank || dut.math_mode !== math ||
 		    spanish_mode !== spanish || read_mode !== reading || eight_digits !== (english || spanish || french))
 			$fatal(1, "Machine configuration at boot");
 		if (digits !== 0) $fatal(1, "Loader status persisted after boot");
@@ -141,7 +132,6 @@ task record_buco;
 endtask
 
 initial begin : run_firmware
-	if (!$value$plusargs("image=%s", path)) $fatal(1, "expected +image=...");
 	if (!$value$plusargs("model=%s", model)) $fatal(1, "expected +model=...");
 	us81 = model == "snspellub";
 	uk81 = model == "snspelluka";
@@ -158,17 +148,11 @@ initial begin : run_firmware
 		"snspellub": expected_chip = TMC0281D;
 		default: expected_chip = CD2801;
 	endcase
-	if (!$value$plusargs("machine=%d", machine)) $fatal(1, "expected +machine=...");
-	size = (us81 || uk81 || french || model == "snspellit") ? 22912 : 39296;
-	fd = $fopen(path, "rb");
-	if (fd == 0 || $fread(image, fd) != size) $fatal(1, "bad image");
-	$fclose(fd);
+	single_bank = us81 || uk81 || french || model == "snspellit";
 	if ($value$plusargs("pcm=%s", path)) pcm = $fopen(path, "wb");
 	repeat (8) @(negedge clk);
 	reset = 0;
 	load();
-	// A pending OSD choice must not affect playback, wake or OSD reset.
-	machine = math ? 3'd0 : 3'd4;
 	if ($test$plusargs("buco")) begin
 		record_buco();
 		disable run_firmware;

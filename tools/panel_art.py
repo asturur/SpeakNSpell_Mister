@@ -830,8 +830,8 @@ FRENCH_HOUSING = {
 }
 
 
-def panel_rom(model):
-    """SNP1, 64 RGB triples, 320x224 indexed pixels with key mask, CRC32."""
+def panel_artwork(model):
+    """64 RGB triples and 320x224 indexed pixels with key mask."""
     japan = model == "SpeakJapan"
     if japan:
         model = "Speak1978"
@@ -861,8 +861,7 @@ def panel_rom(model):
         palette = [READ_HOUSING.get(c, c) for c in palette]
     elif model == "SpeakNMath":
         palette = [MATH_HOUSING.get(c, c) for c in palette]
-    data = b"SNP1" + bytes.fromhex("".join(palette)).ljust(192, b"\0") + pixels
-    return data + crc32(data).to_bytes(4, "little")
+    return bytes.fromhex("".join(palette)).ljust(192, b"\0") + pixels
 
 
 def segment_hex():
@@ -893,20 +892,26 @@ if __name__ == "__main__":
 
     if not args.check:
         PANELS.mkdir(exist_ok=True)
-    for model in (
-        "Grillo",
-        "Speak1978",
-        "Speak1980",
-        "SpeakJapan",
-        "SpeakSpain",
-        "DicteeMagique",
-        "SpeakNRead",
-        "SpeakNMath",
-    ):
-        path = PANELS / (model + ".pnl")
-        data = panel_rom(model)
-        if args.check:
-            if path.read_bytes() != data:
-                raise SystemExit(f"Regenerate {path} with tools/panel_art.py")
-        else:
-            path.write_bytes(data)
+    # Stable set IDs consumed by rtl/mame_loader.sv. Several machines
+    # have identical artwork but use different chips in a merged archive.
+    variants = {
+        "Grillo":        [(1, "snspellit")],
+        "DicteeMagique": [(2, "snspellfr")],
+        "Speak1980":     [(3, "snspell"), (7, "snspellub"), (8, "snspelluka")],
+        "SpeakJapan":    [(4, "snspelljp")],
+        "Speak1978":     [(5, "snspellua"), (6, "snspelluk"), (10, "snspellp")],
+        "SpeakSpain":    [(9, "snspellsp")],
+        "SpeakNRead":    [(11, "snread")],
+        "SpeakNMath":    [(12, "snmath"), (13, "snmatha"), (14, "snmathp")],
+    }
+    for model, sets in variants.items():
+        artwork = panel_artwork(model)
+        for set_id, name in sets:
+            data = b"SN2" + bytes([set_id]) + artwork
+            data += crc32(data).to_bytes(4, "little")
+            path = PANELS / (name + ".pnl")
+            if args.check:
+                if path.read_bytes() != data:
+                    raise SystemExit(f"Regenerate {path} with tools/panel_art.py")
+            else:
+                path.write_bytes(data)

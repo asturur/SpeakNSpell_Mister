@@ -11,6 +11,8 @@ set_global_assignment -name SYSTEMVERILOG_FILE rtl/tms0270/tms0270_alu.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/tms0270/tms0270_io.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/tms0270/tms0270.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/tms6100.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/pla_loader.sv
+set_global_assignment -name SYSTEMVERILOG_FILE rtl/mame_loader.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/grillo_vsm.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/grillo_pad.sv
 set_global_assignment -name SYSTEMVERILOG_FILE rtl/grillo_keyboard.sv

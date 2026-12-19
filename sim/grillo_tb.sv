@@ -81,15 +81,14 @@ initial begin
 	check_status(LOAD_ROM);
 
 	// A single arbitrary byte is enough to release reset after download.
-	machine = 4;
 	download = 1;
 	@(negedge clk);
-	machine = 0;
+	machine = 4;
 	wr = 1;
 	@(negedge clk);
 	wr = 0;
 	repeat (2) @(negedge clk);
-	check_status(0);
+	check_status(LOAD_ROM);
 	download = 0;
 	@(negedge clk);
 	if (dut.run !== 1 || dut.math_mode !== 1 || dut.focus !== 29)
@@ -100,6 +99,7 @@ initial begin
 	@(negedge clk);
 	if (dut.run !== 1 || dut.math_mode !== 1) $fatal(1, "Machine lost across reset");
 
+	machine = 0;
 	download = 1;
 	wr = 1;
 	@(negedge clk);

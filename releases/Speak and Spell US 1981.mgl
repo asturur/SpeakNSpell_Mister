@@ -1,6 +1,0 @@
-<mistergamedescription>
-  <rbf>_Other/SpeakNSpell</rbf>
-  <option name="Machine" value="Spell US 1981"/>
-  <file delay="1" type="f" index="1" path="SpeakNSpell1981.bin"/>
-  <file delay="1" type="f" index="3" path="Speak1980.pnl"/>
-</mistergamedescription>

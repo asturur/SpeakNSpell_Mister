@@ -19,18 +19,19 @@ Run `./sim/test_mixer.sh` with Verilator 5 and a C++20 compiler to compare the n
 
 ## Firmware and MAME
 
-Run the firmware regression with Verilator 5, a C++20 compiler and your local archives. The second command saves the RTL output and compares it with MAME 0.288.
+Run the firmware regression with Verilator 5, a C++20 compiler and the same MAME ZIPs used on MiSTer in `~/.mame/roms-local/` or the directory given by `--rompath`. The second command saves the RTL output and compares it with MAME 0.288. Add `--merged` to use the merged OSD entry for the selected family.
 
 ```sh
 python3 sim/firmware.py
 python3 sim/firmware.py --mame ../mame/mame288 --wav roms/Grillo-RTL.wav
+python3 sim/firmware.py --merged --model snspellit
 for model in snspellua snspelluk snspell snspellub snspelluka snspellp \
              snspelljp snspellsp snspellfr snread snmath snmatha snmathp; do
   python3 sim/firmware.py --model "$model"
 done
 ```
 
-Each run validates the MGL and panel, finds the machine number in the OSD menu, boots the selected machine, verifies the speech chip, changes the pending OSD setting, presses Go, powers off with F2, wakes with the pad and resets. The active machine must stay the same throughout. The test also checks for simultaneous CPU and speech chip drive on CTL at every system clock. It checks the first exercise on Read and Math and enters B on spelling units.
+The [simulation driver](../sim/mame_files.py) reads the actual OSD supplement list, opens the selected ZIP and available parents, then feeds the panel and individual chips to the RTL loader in transfer order. Each run boots the selected machine, verifies the speech chip, presses Go, powers off with F2, wakes with the pad and resets. The active machine must stay the same throughout. The test also checks for simultaneous CPU and speech chip drive on CTL at every system clock. It checks the first exercise on Read and Math and enters B on spelling units.
 
 The [testbench](../sim/firmware_tb.sv) records the board’s 8 kHz mono output for 64,000 samples on Read and Math and 49,000 samples on the spelling units. With `--mame`, the script schedules Go, Départ, Via or Listo one video frame ahead in MAME to select the same word.
 
@@ -61,13 +62,13 @@ Add `--mame ../mame` with a local MAME source tree and a C++17 compiler for opti
 
 ## Rendering a frame
 
-Use Python 3 with Pillow, Icarus Verilog and vvp to capture a frame from the video RTL. The renderer loads `Grillo.pnl` by default to reproduce the Italian launcher. Key numbers run from 0 (Stop) to 39 (Controllo) in row order. Use `--digits` for nine four-digit hexadecimal masks, leftmost digit first.
+Use Python 3 with Pillow, Icarus Verilog and vvp to capture a frame from the video RTL. The renderer loads `snspellit.pnl` by default to reproduce the Italian machine. Key numbers run from 0 (Stop) to 39 (Controllo) in row order. Use `--digits` for nine four-digit hexadecimal masks, leftmost digit first.
 
 ```sh
 python3 sim/render.py sim/grillo-fpga.png --scale 3
-python3 sim/render.py sim/speaknspell-1978-fpga.png --english --panel panels/Speak1978.pnl --scale 3
+python3 sim/render.py sim/speaknspell-1978-fpga.png --english --panel panels/snspellua.pnl --scale 3
 python3 sim/render.py sim/speaknspell-fpga.png --english --scale 3
-python3 sim/render.py sim/speaknspell-japan-fpga.png --english --panel panels/SpeakJapan.pnl --scale 3
+python3 sim/render.py sim/speaknspell-japan-fpga.png --english --panel panels/snspelljp.pnl --scale 3
 python3 sim/render.py sim/speaknspell-spanish-fpga.png --spanish --scale 3
 python3 sim/render.py sim/dictee-magique-fpga.png --french --scale 3
 python3 sim/render.py sim/speaknread-fpga.png --read --scale 3
@@ -79,13 +80,14 @@ The [artwork generator](../tools/panel_art.py) uses only the Python standard lib
 
 ## Loadable panel ROMs
 
-Use **Load panel** to try a different `.pnl` without restarting the game or changing the voice. Each file contains the artwork and the key outlines for selection and press feedback. Only one downloadable panel occupies FPGA memory. More panels take space only on the SD card.
+Each machine has a panel named for its MAME set. Several versions share the same artwork. Each file contains the artwork and the key outlines for selection and press feedback. Only one downloadable panel occupies FPGA memory. More panels take space only on the SD card.
 
-The [panel loader](../rtl/panel_rom.sv) receives a 71,880-byte file in MiSTer slot 3. It checks sequential addresses, size, signature and reserved bits before switching to the new artwork at a frame boundary. Only the packaging tools check the trailing CRC32. Until a valid panel loads, the VFD remains visible on black and key feedback is hidden. Loading new firmware or starting a panel transfer clears the previous artwork. Slot 1 is reserved for firmware and slot 2 for an expansion module.
+The [panel loader](../rtl/panel_rom.sv) receives a 71,880-byte file in MiSTer slot 1, 3 or 4. It checks sequential addresses, size, signature and reserved bits before switching to the new artwork at a frame boundary. Only the packaging tools check the trailing CRC32. Until a valid panel loads, the VFD remains visible on black and key feedback is hidden. A new panel transfer clears the previous artwork. Slot 2 accepts an expansion module.
 
 | Byte offset | Size | Data |
 | ---: | ---: | --- |
-| 0 | 4 | ASCII `SNP1` |
+| 0 | 3 | ASCII `SN2` |
+| 3 | 1 | Set ID 1–14 from [the panel generator](../tools/panel_art.py) |
 | 4 | 192 | 64 RGB triples, 8 bits per channel |
 | 196 | 71,680 | 320 × 224 pixels in row order. Bits 0–5 index the palette, bit 6 marks the key face, bit 7 must be zero |
 | 71,876 | 4 | Little-endian CRC32 of all preceding bytes |
@@ -106,14 +108,20 @@ Edit [panel_art.py](../tools/panel_art.py) for visual changes. Keep [panel_layou
 | Keyboard | (15, 99) | 290 × 104 | Ten columns and four rows of 29 × 26 cells |
 | First key cap | (17, 101) | 25 × 22 | Two-pixel inset in each cell |
 
-Regenerate with `python3 tools/panel_art.py` and run `./sim/test.sh`. Copy the updated `.pnl` from `panels/` to MiSTer and use **Load panel** to see it. All artwork, including `Grillo.pnl`, can be replaced without rebuilding the core. Changing the VFD stencils or RTL layout constants requires a new RBF. The [video test](../sim/video_tb.sv) independently checks the positions and cell sizes, so regenerating the assets cannot silently move the controls. Refresh the preview with the [render command](#rendering-a-frame).
+Regenerate with `python3 tools/panel_art.py` and run `./sim/test.sh`. Copy the updated `.pnl` from `panels/` to MiSTer and use **Load machine** to see it. All artwork, including `snspellit.pnl`, can be replaced without rebuilding the core. Changing the VFD stencils or RTL layout constants requires a new RBF. The [video test](../sim/video_tb.sv) independently checks the positions and cell sizes, so regenerating the assets cannot silently move the controls. Refresh the preview with the [render command](#rendering-a-frame).
 
 ## Implementation
 
-[Machine selection](insstallation.md#choose-the-machine) uses OSD bits `[14:12]`. The loader latches the option on the first cycle of a firmware download. The machine determines how many speech banks are visible. The CPU starts as soon as the download ends. The board test uses a one-byte transfer to exercise this path, and the VSM test reads modified speech data through the serial pins.
+[The OSD](../SpeakNSpell.sv) uses a separate MiSTer `f1` supplement list before each panel entry. MiSTer sends the panel first. It then tries each suffix against the panel basename. A leading `!` selects a fixed archive path in the same directory. The low byte of the file index selects the OSD entry. The high byte gives the one-based list position even when earlier members are missing. Keep each list under 1,024 bytes.
+
+- **F1** looks in the machine ZIP and then the two possible parent ZIPs. Entries 1–38 define the chip numbers in [the loader](../rtl/mame_loader.sv). Entries 39–48 are aliases for shared chips.
+- **F3** reads the 25 merged Spell members in the same order as F1 entries 1–25.
+- **F4** reads the merged Read and Math members in F1 order 26–38, then each parent’s own copy of the shared instruction and microcode PLAs.
+
+The panel header selects the machine and the required chip numbers. MiSTer may send members for several variants. The FPGA accepts only the first matching member for each required bank, holds the board in reset until all banks are complete and ignores other transfers. The [synthetic tests](../sim/test_tools.py) cover parent precedence, missing chips, set switching, shared artwork, nested members and PLA expansion.
 
 - [Board wiring](../rtl/grillo.sv) connects the [TMS0270](../rtl/tms0270/tms0270.sv), [keyboard](../rtl/grillo_keyboard.sv), power latch and [display](../rtl/vfd_video.sv). The eight-character displays leave grid R8 disconnected. Math uses columns 0, 2–5, 8 and 9 of the keyboard grid and scans On through R6. A 20 ms window accumulates the lit segments between filament pulses. Video is 320 × 224 at 60.01 Hz with optional line doubling.
-- [CD2801 / TMC0281 / TMC0281D](../rtl/tms51xx/tms51xx.sv) reads the [serial voice memory](../rtl/tms6100.sv) and outputs signed 8 kHz mono samples to both MiSTer audio channels. The [chip notes](../doc/CHIPS.md) describe the decoder, licenses, packed image and remaining limitations.
+- [CD2801 / TMC0281 / TMC0281D](../rtl/tms51xx/tms51xx.sv) reads the [serial voice memory](../rtl/tms6100.sv) and outputs signed 8 kHz mono samples to both MiSTer audio channels. The [chip notes](../doc/CHIPS.md) describe the decoder, licenses, loader memory map and remaining limitations.
 - The Quartus project uses [MiSTer-devel/Template_MiSTer at d6324f2](https://github.com/MiSTer-devel/Template_MiSTer/tree/d6324f239f43d3b357ddcd82326e10533e32af6e), with one 26⅔ MHz PLL output for the board and video. One pixel every four clocks gives 6⅔ MHz. Three speech enables per 125 clocks give 640 kHz, divided by two for the CPU and by four for the voice memory.
 
 [Video output](../rtl/grillo_video.sv) uses `arcade_video` and [jtframe_resync](../rtl/jtframe_resync.v) from the local `jtpublicfork` checkout at `37013d049` (JTFRAME paths `target/mister/hdl/sys/arcade_video.v` and `hdl/video/jtframe_resync.v`). The template retains its own `screen_rotate`. The resync module defaults to 320-pixel timing, with a defined initial field. The mixer receives 24-bit RGB, separate blanking, gamma controls and the MiSTer forced scandoubler setting.

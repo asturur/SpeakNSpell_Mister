@@ -118,7 +118,7 @@ endtask
 initial begin
 	wait (dut.y == 1);
 	if (capture == 0) begin
-		load_panel("panels/Grillo.pnl");
+		load_panel("panels/snspellit.pnl");
 		if (dut.panel_enabled) $fatal(1, "Grillo panel appeared mid-frame");
 		wait (dut.y == 241);
 		wait (dut.y == 1);
@@ -127,7 +127,7 @@ initial begin
 		focus = 39;
 		pressed = 0;
 		wait (dut.y == 150);
-		load_panel("panels/Speak1978.pnl");
+		load_panel("panels/snspellua.pnl");
 		if (dut.panel_enabled) $fatal(1, "1978 panel appeared mid-frame");
 		wait (dut.y == 241);
 		digits = {9{16'hffff}};
@@ -137,14 +137,14 @@ initial begin
 		read_mode = 1;
 		eight_digits = 0;
 		wait (dut.y == 150);
-		load_panel("panels/SpeakNRead.pnl");
+		load_panel("panels/snread.pnl");
 		wait (dut.y == 241);
 		wait (dut.y == 1);
 		read_mode = 0;
 		eight_digits = 1;
 		spanish = 1;
 		wait (dut.y == 150);
-		load_panel("panels/SpeakSpain.pnl");
+		load_panel("panels/snspellsp.pnl");
 		wait (dut.y == 241);
 		wait (dut.y == 150);
 		clear = 1;

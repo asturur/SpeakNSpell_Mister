@@ -225,6 +225,16 @@ initial begin
 	reset = 0;
 	read_byte('h8000, 'ha5);
 
+	// CD2614 repeats every 4 KiB. Distinguish the old full-size bank.
+	load('h6980, 0);
+	dut.rom['h4000] = 8'h35;
+	read_byte('h5000, 'h35);
+	read_byte('h6000, 'h35);
+	read_byte('h7000, 'h35);
+	load(39296, 0);
+	dut.rom['h4000] = 8'h35;
+	read_byte('h5000, 'h80);
+
 	two_banks = 0;
 	load(22912, 0);
 	read_byte('h3fff, 'h7f);

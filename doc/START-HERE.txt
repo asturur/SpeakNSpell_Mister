@@ -1,67 +1,36 @@
 SpeakNSpell for MiSTer
 
-1. Extract the entire setup ZIP on a computer with Python 3 installed.
-2. Put your MAME ROM archives in ROMs. Keep the original filenames.
-   ZIP files work with Python alone. For 7z files, install bsdtar or
-   extract each archive into a folder named after its set, e.g. ROMs/snmath/.
-3. On macOS open Prepare.command. On Windows run Prepare.bat.
-   On Linux or macOS you can run this from the extracted directory instead.
+1. Copy the contents of SD to the root of your MiSTer SD card.
+2. Put your original MAME ZIPs in games/SpeakNSpell beside the .pnl files.
+   For a split set, include the parent ZIP too. Keep all filenames intact.
+3. Open Other > SpeakNSpell. Choose the OSD entry for your ZIP layout
+   and select a panel from the machine list. Skip the ZIP directories.
 
-       python3 tools/prepare_sd.py
+   Merged Spell         snspell.zip for every Spell language and version
+   Merged Math / Read   snmath.zip for Math, snread.zip for Read
+   Load machine         split or non-merged ZIPs named after each machine
 
-4. Merge the two folders inside SD into the root of your MiSTer SD card.
-   Preserve any existing files for other cores. You can also copy the
-   contents of SD to /media/fat/ over the network.
-5. On MiSTer open Other and select the machine by name. Its MGL loads the
-   core, the firmware and the matching artwork. Wait for the voice to finish
-   and press A on Go (Listo in Spanish) or use Y. X submits and B erases.
+For Il Grillo Parlante, select snspellit.pnl under Merged Spell with
+a merged snspell.zip. For a split set, add snspellit.zip and choose
+the same panel under Load machine. The panel and firmware load together.
+If LOAD ROM stays on screen, check the OSD entry and the ZIP contents.
 
-Which sets do I need?
+Machine names                    Split parent
+snspell     US 1980              -
+snspellua   US 1978              snspell.zip
+snspelluk   UK 1978              snspell.zip
+snspellp    US patent            snspell.zip
+snspellub   US 1981              snspell.zip
+snspelluka  UK 1981              snspell.zip
+snspelljp   Japan 1980           snspell.zip
+snspellsp   Spanish prototype    snspell.zip
+snspellfr   La Dictee Magique    snspell.zip
+snspellit   Il Grillo Parlante   snspell.zip
+snread      Speak & Read         -
+snmath      Speak & Math 1980    -
+snmatha     Speak & Math 1984    snmath.zip
+snmathp     Math patent          snmath.zip
 
-   snspell       Speak & Spell US 1980
-   snspellua     Speak & Spell US 1978
-   snspelluk     Speak & Spell UK 1978
-   snspellub     Speak & Spell US 1981
-   snspelluka    Speak & Spell UK 1981
-   snspellp      Speak & Spell US Patent
-   snspelljp     Speak & Spell Japan 1980
-   snspellsp     Speak & Spell Spanish prototype
-   snspellfr     La Dictee Magique
-   snspellit     Il Grillo Parlante
-   snread        Speak & Read US 1980
-   snmath        Speak & Math US 1980
-   snmatha       Speak & Math US 1984
-   snmathp       Speak & Math US Patent (Mix It does not work)
-
-Use the sets for the machines you want. Merged parent archives can include
-several versions. With split sets include snspell.zip for the spelling
-versions and snmath.zip for snmatha and snmathp. Use MAME ROM sets.
-If a model is missing, check its archive, parent and the setup messages.
-
-What goes on the card?
-
-   _Other/SpeakNSpell.rbf             FPGA core
-   _Other/*.mgl                       Machine launchers
-   games/SpeakNSpell/*.bin            Packed firmware and speech
-   games/SpeakNSpell/*.pnl            Keyboard artwork
-
-Every launcher loads a panel, including Grillo.pnl for Il Grillo Parlante.
-Launchers set Machine automatically on MiSTer Main builds with MGL option
-support. To switch manually, set Machine in the OSD first, choose Load
-firmware, then Load panel. The machine is set when the BIN loads.
-
-   Grillo           Italian
-   Dictee Magique   French
-   Speak n Spell    US and UK 1978, US and Japan 1980, US Patent
-   Spell US 1981    US 1981
-   Spell UK 1981    UK 1981
-   Speak n Spell ES Spanish prototype
-   Speak n Read     Read
-   Speak n Math     Math 1980, 1984 and US Patent
-
-The display stays visible on black until a valid panel loads.
-
-The original ZIPs stay on your computer. Keep the generated BINs private.
-Original SpeakNSpell code is licensed under GNU GPL version 3 or later.
-See LICENSE for the full text and LICENSES/ for third-party notices.
-Source and credits at https://github.com/asturur/SpeakNSpell_Mister
+Merged ZIPs need the MAME clone subdirectories and shared chip names.
+Use the matching panels from this release. 7z archives are unsupported.
+You can remove panels for machines you don't own to shorten the list.

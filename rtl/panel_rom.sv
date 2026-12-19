@@ -1,4 +1,4 @@
-// MiSTer slot 3 writes the panel. The video port returns the
+// Each machine slot writes the panel. The video port returns the
 // key mask after one clock and the corresponding RGB after two.
 module panel_rom (
 	input          download, clear, wr,
@@ -29,7 +29,8 @@ always @(posedge clk) begin
 	loading <= download;
 	if (download || clear) valid <= 0;
 	else if (loading)
-		valid <= !bad && {10'b0, count} == FILE_SIZE && magic == 32'h534e5031;
+		valid <= !bad && {10'b0, count} == FILE_SIZE && magic[31:8] == "SN2" &&
+		         magic[7:0] >= 1 && magic[7:0] <= 14;
 	if (!download) begin
 		count <= 0;
 		bad <= 0;

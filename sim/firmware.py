@@ -5,8 +5,6 @@ import math
 import os
 import struct
 import subprocess
-import sys
-import tarfile
 import tempfile
 import wave
 from pathlib import Path
@@ -101,12 +99,12 @@ end)
 
 
 def main():
-    sys.path.insert(0, str(ROOT))
-    from tools import pack_rom, prepare_sd
+    from mame_files import PANELS, transfers
 
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--model", default="snspellit", choices=pack_rom.MODELS)
-    parser.add_argument("--rompath", type=Path, default=pack_rom.ROMPATH)
+    parser.add_argument("--model", default="snspellit", choices=sorted(p.stem for p in PANELS.glob("*.pnl")))
+    parser.add_argument("--rompath", type=Path, default=Path.home() / ".mame/roms-local")
+    parser.add_argument("--merged", action="store_true", help="use merged parent ZIPs")
     parser.add_argument("--mame", type=Path, help="compare RTL audio with MAME 0.288")
     parser.add_argument("--wav", type=Path, help="save the TMS51xx output")
     parser.add_argument(
@@ -123,17 +121,9 @@ def main():
     ]
     with tempfile.TemporaryDirectory() as temp:
         work = Path(temp)
-        # Exercise the machine selection used by the actual MGL and OSD.
-        filename = pack_rom.MODELS[args.model].filename
-        launcher, panel = prepare_sd.read_launchers(ROOT / "releases")[filename]
-        top = (ROOT / "SpeakNSpell.sv").read_text()
-        options = top.split("O[14:12],Machine,")[1].split(";")[0].split(",")
-        machine = options.index(prepare_sd.MACHINES[args.model])
-        print(f"{launcher.name} selects machine {machine}, {filename}, {panel.name}", flush=True)
-        image = work / filename
         try:
-            image.write_bytes(pack_rom.build(args.rompath, args.model))
-        except (ValueError, OSError, BadZipFile, tarfile.TarError) as exc:
+            transfers(args.rompath, args.model, work, args.merged)
+        except (ValueError, OSError, BadZipFile) as exc:
             parser.error(str(exc))
         subprocess.run(
             [
@@ -151,6 +141,7 @@ def main():
                 "--top-module",
                 "firmware_tb",
                 *sources,
+                "sim/loader_driver.sv",
                 "sim/firmware_tb.sv",
             ],
             cwd=ROOT,
@@ -160,8 +151,6 @@ def main():
         command = [
             work / "obj/Vfirmware_tb",
             f"+model={args.model}",
-            f"+machine={machine}",
-            f"+image={image}",
             f"+pcm={recording}",
         ]
         if args.trace:
