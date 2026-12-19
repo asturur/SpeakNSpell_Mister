@@ -7,7 +7,7 @@
 For example, choose **Load machine → Italian / French → Il Grillo Parlante (1983)** with these files.
 
 ```text
-_Other/SpeakNSpell.rbf
+_Other/SpeakNSpell_20261219.rbf
 games/SpeakNSpell/Il Grillo Parlante (1983).pnl
 games/SpeakNSpell/roms/snspell.zip
 ```
