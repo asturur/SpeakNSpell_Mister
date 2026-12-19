@@ -102,7 +102,7 @@ end)
 
 def main():
     sys.path.insert(0, str(ROOT))
-    from tools import pack_rom, prepare_sd
+    from tools import pack_rom
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", default="snspellit", choices=pack_rom.MODELS)
@@ -123,14 +123,9 @@ def main():
     ]
     with tempfile.TemporaryDirectory() as temp:
         work = Path(temp)
-        # Exercise the machine selection used by the actual MGL and OSD.
-        filename = pack_rom.MODELS[args.model].filename
-        launcher, panel = prepare_sd.read_launchers(ROOT / "releases")[filename]
-        top = (ROOT / "SpeakNSpell.sv").read_text()
-        options = top.split("O[14:12],Machine,")[1].split(";")[0].split(",")
-        machine = options.index(prepare_sd.MACHINES[args.model])
-        print(f"{launcher.name} selects machine {machine}, {filename}, {panel.name}", flush=True)
-        image = work / filename
+        spec = pack_rom.MODELS[args.model]
+        image = work / spec.filename
+        print(f"{spec.filename} ({spec.machine.name}, {spec.panel})", flush=True)
         try:
             image.write_bytes(pack_rom.build(args.rompath, args.model))
         except (ValueError, OSError, BadZipFile, tarfile.TarError) as exc:
@@ -160,7 +155,6 @@ def main():
         command = [
             work / "obj/Vfirmware_tb",
             f"+model={args.model}",
-            f"+machine={machine}",
             f"+image={image}",
             f"+pcm={recording}",
         ]

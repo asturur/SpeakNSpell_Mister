@@ -23,8 +23,12 @@ class ReleaseTests(unittest.TestCase):
         program = bytes(4096)
         pla = b".e\n"
         image = voice + program + bytes(2048) + bytes.fromhex("c33f0400") * 64 + bytes(128)
-        spec = pack_rom.Model(
-            "Grillo.bin", crc32(image), crc32(program), crc32(pla), crc32(pla), (crc32(voice),)
+        spec = pack_rom.MODELS["snspellit"]._replace(
+            image_crc=crc32(image),
+            program=crc32(program),
+            micro=crc32(pla),
+            output=crc32(pla),
+            speech=(crc32(voice),),
         )
         with ZipFile(self.root / "snspellit.zip", "w") as archive:
             archive.writestr("voice", voice)
@@ -37,7 +41,8 @@ class ReleaseTests(unittest.TestCase):
                 pack_rom.build(self.root)
             with ZipFile(self.root / "snspell.zip", "w") as archive:
                 archive.writestr("shared/decode.pla", pla)
-            self.assertEqual(pack_rom.build(self.root), image)
+            panel = (pack_rom.PANELS / spec.panel).read_bytes()
+            self.assertEqual(pack_rom.build(self.root), b"SNS1" + bytes(12) + image + panel)
             pack_rom.MODELS["snspellit"] = spec._replace(image_crc=spec.image_crc ^ 1)
             with self.assertRaisesRegex(ValueError, "Invalid snspellit image"):
                 pack_rom.build(self.root)
@@ -62,63 +67,60 @@ class ReleaseTests(unittest.TestCase):
         valid = (package.ROOT / "panels/Grillo.pnl").read_bytes()
         panel.write_bytes(valid[:-1] + bytes([valid[-1] ^ 1]))
         with self.assertRaises(ValueError):
-            prepare_sd.check_panel(panel)
+            pack_rom.read_panel(panel)
         pixels = valid[:196] + b"\x80" + valid[197:-4]
         panel.write_bytes(pixels + crc32(pixels).to_bytes(4, "little"))
         with self.assertRaises(ValueError):
-            prepare_sd.check_panel(panel)
+            pack_rom.read_panel(panel)
 
-    def test_launcher_requires_panel(self):
-        launcher = self.root / "Grillo.mgl"
-        launcher.write_text(
-            "<mistergamedescription><rbf>_Other/SpeakNSpell</rbf>"
-            '<file index="1" path="Grillo.bin"/></mistergamedescription>'
-        )
-        with self.assertRaisesRegex(ValueError, "Invalid core or file slots"):
-            prepare_sd.read_launchers(self.root)
+    def test_presets(self):
+        names = set()
+        raw = self.root / "firmware.bin"
+        for model, spec in pack_rom.MODELS.items():
+            with self.subTest(model=model):
+                self.assertNotIn(spec.filename, names)
+                names.add(spec.filename)
+                self.assertTrue(spec.filename.endswith(".sns"))
+                one_bank = model in ("snspellit", "snspellfr", "snspellub", "snspelluka")
+                size = 22912 if one_bank else 39296
+                raw.write_bytes(bytes([0xA5]) * size)
+                preset = pack_rom.build(self.root, model, firmware=raw)
+                self.assertEqual(len(preset), 94808 if one_bank else 111192)
+                self.assertEqual(preset[:16], b"SNS1" + bytes([spec.machine]) + bytes(11))
+                self.assertEqual(preset[16 : 16 + size], raw.read_bytes())
+                self.assertEqual(preset[16 + size :], (pack_rom.PANELS / spec.panel).read_bytes())
+        self.assertEqual(len(names), 14)
+        self.assertEqual({s.machine for s in pack_rom.MODELS.values()}, set(range(8)))
 
-    def test_launcher_machine(self):
-        launcher = self.root / "test.mgl"
-        for option in ("", '<option name="Machine" value="Speak n Math"/>'):
-            launcher.write_text(
-                "<mistergamedescription><rbf>_Other/SpeakNSpell</rbf>"
-                f"{option}"
-                '<file index="1" path="SpeakNRead.bin"/>'
-                '<file index="3" path="SpeakNRead.pnl"/></mistergamedescription>'
-            )
-            with self.assertRaisesRegex(ValueError, "Expected Machine Speak n Read"):
-                prepare_sd.read_launchers(self.root)
+    def test_custom_panel_and_modified_firmware(self):
+        raw = self.root / "modified.bin"
+        panel = pack_rom.PANELS / "SpeakJapan.pnl"
+        raw.write_bytes(bytes(22912))
+        with self.assertRaisesRegex(ValueError, "39296"):
+            pack_rom.build(self.root, "snspell", firmware=raw)
+        raw.write_bytes(bytes(39296))
+        preset = pack_rom.build(self.root, "snspell", firmware=raw, panel=panel)
+        self.assertEqual(preset[16 + 39296 :], panel.read_bytes())
 
-    def test_machine_option_order(self):
-        top = (package.ROOT / "SpeakNSpell.sv").read_text()
-        labels = [
-            "Grillo",
-            "Dictee Magique",
-            "Speak n Spell",
-            "Speak n Read",
-            "Speak n Math",
-            "Speak n Spell ES",
-            "Spell US 1981",
-            "Spell UK 1981",
-        ]
-        self.assertIn("O[14:12],Machine," + ",".join(labels) + ";", top)
-        self.assertEqual(set(prepare_sd.MACHINES.values()), set(labels))
+    def test_default_machine(self):
+        def build(directory, model):
+            if model in ("snspell", "snspellit"):
+                return model.encode()
+            raise pack_rom.MissingChip()
 
-    def test_invalid_panel_path(self):
-        launcher = self.root / "test.mgl"
-        launcher.write_text(
-            "<mistergamedescription><rbf>_Other/SpeakNSpell</rbf>"
-            '<file index="1" path="SpeakNRead.bin"/>'
-            '<file index="3" path="../outside.pnl"/></mistergamedescription>'
-        )
-        with self.assertRaisesRegex(ValueError, "Invalid panel name"):
-            prepare_sd.read_launchers(self.root)
+        boot = self.root / "games/SpeakNSpell/boot.rom"
+        with patch.object(prepare_sd, "build", build), redirect_stdout(io.StringIO()):
+            prepare_sd.prepare(self.root, self.root)
+            self.assertEqual(boot.read_bytes(), b"snspellit")
+            prepare_sd.prepare(self.root, self.root, "snspell")
+            self.assertEqual(boot.read_bytes(), b"snspell")
+            prepare_sd.prepare(self.root, self.root)
+            self.assertEqual(boot.read_bytes(), b"snspell")
+            with self.assertRaisesRegex(ValueError, "snread"):
+                prepare_sd.prepare(self.root, self.root, "snread")
+            self.assertEqual(boot.read_bytes(), b"snspell")
 
     def test_bad_archive_does_not_block_other_models(self):
-        other = self.root / "_Other"
-        other.mkdir()
-        (other / "SpeakNSpell.rbf").write_bytes(b"test core")
-
         def build(directory, model):
             if model == "snread":
                 raise ValueError("Invalid image")
@@ -129,16 +131,12 @@ class ReleaseTests(unittest.TestCase):
         with patch.object(prepare_sd, "build", build), redirect_stdout(io.StringIO()) as output:
             prepare_sd.prepare(self.root, self.root)
         self.assertIn("Skipped snread", output.getvalue())
-        self.assertEqual(list(other.glob("*.mgl")), [other / "Il Grillo Parlante.mgl"])
         games = self.root / "games/SpeakNSpell"
-        self.assertEqual((games / "Grillo.bin").read_bytes(), b"test firmware")
-        self.assertEqual(
-            (games / "Grillo.pnl").read_bytes(), (package.ROOT / "panels/Grillo.pnl").read_bytes()
-        )
-        self.assertEqual(len(list(games.iterdir())), 2)
+        self.assertEqual({p.name for p in games.iterdir()}, {"Il Grillo Parlante.sns", "boot.rom"})
+        self.assertEqual((games / "Il Grillo Parlante.sns").read_bytes(), b"test firmware")
+        self.assertEqual((games / "boot.rom").read_bytes(), b"test firmware")
 
     def test_shared_panels(self):
-        launchers = prepare_sd.read_launchers(package.ROOT / "releases")
         for model, original in (
             ("snspellub", "snspell"),
             ("snspelluka", "snspell"),
@@ -146,10 +144,7 @@ class ReleaseTests(unittest.TestCase):
             ("snmathp", "snmath"),
         ):
             with self.subTest(model=model):
-                launcher, panel = launchers[pack_rom.MODELS[model].filename]
-                other, shared = launchers[pack_rom.MODELS[original].filename]
-                self.assertNotEqual(launcher, other)
-                self.assertEqual(panel, shared)
+                self.assertEqual(pack_rom.MODELS[model].panel, pack_rom.MODELS[original].panel)
 
     def test_setup_archive(self):
         rbf = self.root / "test.rbf"
@@ -163,11 +158,12 @@ class ReleaseTests(unittest.TestCase):
                 path = f"LICENSES/{name}.txt"
                 self.assertEqual(archive.read(path), (package.ROOT / path).read_bytes())
             names = archive.namelist()
-            self.assertEqual(sum(name.endswith(".mgl") for name in names), 14)
-            self.assertEqual(sum(name.endswith(".pnl") for name in names), 8)
-            self.assertFalse(any(name.endswith((".bin", ".vsm", ".zip", ".7z")) for name in names))
+            panels = {"panels/" + spec.panel for spec in pack_rom.MODELS.values()}
+            self.assertEqual({n for n in names if n.endswith(".pnl")}, panels)
+            self.assertEqual(len(panels), 8)
+            private = (".bin", ".vsm", ".sns", ".rom", ".zip", ".7z")
+            self.assertFalse(any(name.endswith(private) for name in names))
+            self.assertFalse(any(name.startswith("releases/") for name in names))
             archive.extractall(self.root)
-        launchers = prepare_sd.read_launchers(self.root / "releases")
-        self.assertEqual(len(launchers), len(pack_rom.MODELS))
-        for _, panel in launchers.values():
-            self.assertEqual(panel.parent, self.root / "panels")
+        for panel in panels:
+            pack_rom.read_panel(self.root / panel)

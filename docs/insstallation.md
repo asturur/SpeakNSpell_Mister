@@ -1,63 +1,84 @@
 # Install SpeakNSpell on MiSTer
 
-Supply your own MAME ROM sets. The [launchers](../releases/) and [panels](../panels/) work with the same core across all supported machines.
+Open **Other → SpeakNSpell** and choose **Load machine** to switch versions. Each `.sns` preset contains the machine ID, firmware, speech data and matching keyboard panel. Expansion modules load separately.
 
 ## Prepare the SD card
 
-From the repository root, put the compiled core in `SD/_Other/` and run the helper with Python 3. Replace the ROM path with the folder containing your MAME sets.
+Use a core that supports **Load machine**. The December 17, 2026 RBF predates presets. If upgrading, replace the old RBF and remove the old SpeakNSpell launchers from `_Other/`. Keep any expansion modules.
+
+If you have the setup ZIP, extract it, put your MAME sets in `ROMs/` and run `Prepare.command` on macOS or `Prepare.bat` on Windows. Alternatively, run `python3 tools/prepare_sd.py` from the extracted directory.
+
+From a source checkout, use Python 3 and a build of this revision. Copy the RBF and generate presets for all complete sets with
 
 ```sh
 mkdir -p SD/_Other
-cp releases/SpeakNSpell_20261217.rbf SD/_Other/SpeakNSpell.rbf
+cp output_files/SpeakNSpell.rbf SD/_Other/SpeakNSpell.rbf
 python3 tools/prepare_sd.py --rompath ~/.mame/roms-local
 ```
 
-The helper adds a launcher and the matching panel for each complete set it finds. Merge the contents of `SD/` into the card root, keeping the existing folders. Open **Other** on MiSTer and select the machine by name.
+Merge the contents of `SD/` into the card root. The resulting layout for two sets looks like this.
 
-The ZIPs remain on the computer. MiSTer loads a single binary containing the speech data, controller program and three expanded PLA tables. Each launcher selects **Machine**, loads its BIN in slot 1 and loads its panel in slot 3. See [START-HERE.txt](../doc/START-HERE.txt) for set names, controls and manual loading.
+```text
+_Other/SpeakNSpell.rbf
+games/SpeakNSpell/boot.rom
+games/SpeakNSpell/Il Grillo Parlante.sns
+games/SpeakNSpell/Speak and Read US 1980.sns
+```
 
-To create a local setup ZIP without firmware, run `python3 tools/package.py releases/SpeakNSpell_20261217.rbf`. Extract `output_files/SpeakNSpell-setup.zip` and follow the included instructions.
+Keep your MAME sets on the computer. The generated presets and `boot.rom` contain ROM data and must stay private. The standalone [panels](../panels/) are packer inputs. To make a firmware-free setup ZIP from a tested build, run `python3 tools/package.py output_files/SpeakNSpell.rbf`.
+
+### Startup machine
+
+On first launch the core loads `boot.rom`, a copy of one preset. The helper prefers Italian, then US 1980, then the first complete set it finds. It preserves an existing `boot.rom` in the output directory unless you supply `--default`. For example, to choose the Spanish prototype, run
+
+```sh
+python3 tools/prepare_sd.py --rompath ~/.mame/roms-local --default snspellsp
+```
+
+Once you choose **Load machine**, MiSTer saves that path and loads it on subsequent launches in preference to `boot.rom`. If you move or rename a preset, select it again. Reset keeps the current machine and panel.
 
 ## Pack a MAME set
 
-Run the following command from the repository root with Python 3. Keep split sets alongside their parent ZIP. For Il Grillo Parlante, put `snspellit.zip` and `snspell.zip` in the same folder and substitute its path below.
+For a single preset, run the following command and copy the resulting `roms/Il Grillo Parlante.sns` into `games/SpeakNSpell/`. You can also copy the same file as `boot.rom` for automatic startup.
 
 ```sh
-python3 tools/pack_rom.py --rompath /path/to/roms --model snspellit
+python3 tools/pack_rom.py --rompath ~/.mame/roms-local --model snspellit
 ```
 
-The tool combines the program, expanded PLA tables and speech ROMs into `roms/Grillo.bin`. It checks the image size and CRC32 before writing the file.
+To reuse an existing packed BIN, specify its exact model. This also works for modified firmware with the same length. Use `--panel path/to/custom.pnl` to replace the standard artwork.
+
+```sh
+python3 tools/pack_rom.py --model snspellit --firmware roms/Grillo.bin
+```
 
 ### Supported models
 
 Keep your local MAME sets in `~/.mame/roms-local/` or specify `--rompath DIRECTORY`. The packer reads ZIP files, 7z archives (via `bsdtar`) and extracted directories. For split sets keep the parent alongside its clones. The 1984 and patent Math sets use shared files from `snmath`. The generated images stay in the ignored `roms/` directory.
 
-| Launcher | Packer command | Image | CRC32 |
-| --- | --- | --- | --- |
-| Speak and Spell US 1978 | `python3 tools/pack_rom.py --model snspellua` | `SpeakNSpell1978.bin` | `edb15132` |
-| Speak and Spell UK 1978 | `python3 tools/pack_rom.py --model snspelluk` | `SpeakNSpellUK.bin` | `b7ff4e95` |
-| Speak and Spell US 1980 | `python3 tools/pack_rom.py --model snspell` | `SpeakNSpell.bin` | `ed8a4b1b` |
-| Speak and Spell US 1981 | `python3 tools/pack_rom.py --model snspellub` | `SpeakNSpell1981.bin` | `1ca33cda` |
-| Speak and Spell UK 1981 | `python3 tools/pack_rom.py --model snspelluka` | `SpeakNSpellUK1981.bin` | `4b4a087c` |
-| Speak and Spell US Patent | `python3 tools/pack_rom.py --model snspellp` | `SpeakNSpellPatent.bin` | `1d076c88` |
-| Speak and Spell Japan 1980 | `python3 tools/pack_rom.py --model snspelljp` | `SpeakNSpellJP.bin` | `b60f056b` |
-| Speak and Spell Spanish 1980 | `python3 tools/pack_rom.py --model snspellsp` | `SpeakNSpellES.bin` | `bb404962` |
-| La Dictee Magique | `python3 tools/pack_rom.py --model snspellfr` | `DicteeMagique.bin` | `78f1e05b` |
-| Il Grillo Parlante | `python3 tools/pack_rom.py` | `Grillo.bin` | `5814e52f` |
-| Speak and Read US 1980 | `python3 tools/pack_rom.py --model snread` | `SpeakNRead.bin` | `78d40330` |
-| Speak and Math US 1980 | `python3 tools/pack_rom.py --model snmath` | `SpeakNMath.bin` | `f1a94c7c` |
-| Speak and Math US 1984 | `python3 tools/pack_rom.py --model snmatha` | `SpeakNMath1984.bin` | `85b360a4` |
-| Speak and Math US Patent | `python3 tools/pack_rom.py --model snmathp` | `SpeakNMathPatent.bin` | `6888d9c5` |
+| Preset | MAME set | Machine ID | Panel |
+| --- | --- | ---: | --- |
+| Speak and Spell US 1978.sns | `snspellua` | 2 | `Speak1978.pnl` |
+| Speak and Spell UK 1978.sns | `snspelluk` | 2 | `Speak1978.pnl` |
+| Speak and Spell US 1980.sns | `snspell` | 2 | `Speak1980.pnl` |
+| Speak and Spell US 1981.sns | `snspellub` | 6 | `Speak1980.pnl` |
+| Speak and Spell UK 1981.sns | `snspelluka` | 7 | `Speak1980.pnl` |
+| Speak and Spell US Patent.sns | `snspellp` | 2 | `Speak1978.pnl` |
+| Speak and Spell Japan 1980.sns | `snspelljp` | 2 | `SpeakJapan.pnl` |
+| Speak and Spell Spanish 1980.sns | `snspellsp` | 5 | `SpeakSpain.pnl` |
+| La Dictee Magique.sns | `snspellfr` | 1 | `DicteeMagique.pnl` |
+| Il Grillo Parlante.sns | `snspellit` | 0 | `Grillo.pnl` |
+| Speak and Read US 1980.sns | `snread` | 3 | `SpeakNRead.pnl` |
+| Speak and Math US 1980.sns | `snmath` | 4 | `SpeakNMath.pnl` |
+| Speak and Math US 1984.sns | `snmatha` | 4 | `SpeakNMath.pnl` |
+| Speak and Math US Patent.sns | `snmathp` | 4 | `SpeakNMath.pnl` |
 
-### Patent launchers
+### Patent presets
 
-MAME supplies controller programs transcribed from TI patents. [Speak & Spell](https://github.com/mamedev/mame/blob/master/src/mame/ti/snspell.cpp#L901-L915) uses the program from [US 4,189,779](../doc/patents/US4189779A.pdf) with the 1978 speech ROMs. [Speak & Math](https://github.com/mamedev/mame/blob/master/src/mame/ti/snspell.cpp#L1077-L1093) pairs the [US 4,946,391](https://patents.google.com/patent/US4946391A/en) program with the 1980 speech ROMs. **Mix It does not work in the Math patent program.** Use the retail Math launcher for that activity.
+MAME supplies controller programs transcribed from TI patents. [Speak & Spell](https://github.com/mamedev/mame/blob/master/src/mame/ti/snspell.cpp#L901-L915) uses the program from [US 4,189,779](../doc/patents/US4189779A.pdf) with the 1978 speech ROMs. [Speak & Math](https://github.com/mamedev/mame/blob/master/src/mame/ti/snspell.cpp#L1077-L1093) pairs the [US 4,946,391](https://patents.google.com/patent/US4946391A/en) program with the 1980 speech ROMs. **Mix It does not work in the Math patent program.** Use the retail Math preset for that activity.
 
-## Choose the machine
+## Machine configurations
 
-The [launchers](../releases/) set the **Machine** option before loading the firmware. This requires a MiSTer Main build that supports MGL `<option>` entries. For example, all three Math launchers use `<option name="Machine" value="Speak n Math"/>`.
-
-If you open the RBF directly or your MiSTer ignores MGL options, select **Machine** in the OSD before loading the BIN. A change takes effect on the next firmware load. Reset keeps the active machine.
+The preset determines the keyboard, display, speech chip and number of voice banks.
 
 | Machine | Firmware | Speech | Display | Speech banks |
 | --- | --- | --- | --- | --- |
@@ -70,16 +91,7 @@ If you open the RBF directly or your MiSTer ignores MGL options, select **Machin
 | Speak n Read | Read | CD2801 | 9 active positions out of 10 | 2 |
 | Speak n Math | Math 1980, 1984 and US Patent | CD2801 | 9 characters, Math wiring | 2 |
 
-Math uses a 28-key matrix and has no module slot. The others use 40 keys. The BIN supplies the program and vocabulary. The panel controls the artwork independently.
-
-## Install manually
-
-1. Run the packer for each version you own. Single-bank images (French, Italian and both 1981 editions) are 22,912 bytes. Two-bank images are 39,296 bytes.
-2. Use an existing RBF or build with `gh workflow run ci_build.yml --ref main -f seed=1`. The hosted runner uses Quartus 17.0.2 with source and generated panel tables only. Check timing and download the `SpeakNSpell-seed-1` artifact.
-3. Copy the dated RBF from [releases](../releases/) to `_Other/SpeakNSpell.rbf` on MiSTer. Put the matching MGL launchers in `_Other/`. Put the BIN files and the [panel files](../panels/) in `games/SpeakNSpell/`. Both 1978 launchers and the spelling patent use `Speak1978.pnl`. US 1980 and both 1981 launchers use `Speak1980.pnl`. Japan uses `SpeakJapan.pnl`. Spanish uses `SpeakSpain.pnl`. The French launcher uses `DicteeMagique.pnl`. Read uses `SpeakNRead.pnl` and all three Math launchers use `SpeakNMath.pnl`. The Italian launcher loads `Grillo.pnl`.
-4. Choose a launcher. For manual loading open the RBF, set **Machine**, use **Load firmware**, then **Load panel** for the matching artwork. **Reset** keeps the firmware and artwork. Loading new firmware clears the panel. If only the fluorescent display appears on black, use **Load panel** to select the matching `.pnl` file.
-
-**Machine** also selects the [speech chip](../doc/CHIPS.md#tmc0281-tmc0281d-and-cd2801-speech). The new core uses a single timed synthesizer and has no separate filter setting.
+Math uses a 28-key matrix and has no module slot. The others use 40 keys. See the [chip notes](../doc/CHIPS.md#mister-image) for the preset layout.
 
 ## Controls
 
@@ -140,12 +152,12 @@ Read uses the same keys as Speak & Spell. Keys 3–9 select Word Zapper, Word Ma
 
 Speak & Math has no cartridge slot and ignores module downloads. Speak & Read has its own module family.
 
-Load the firmware first. Choose **Load module** in the OSD and select a raw 16,384-byte module with a `.vsm` or `.bin` extension. This restarts the unit with the module connected. After the prompt, press **0** or the **#** key on the panel. Reset keeps the module. Reloading the firmware ejects it. A module for another language may give unexpected results. The 1978 US firmware can produce gibberish if you press Module Select with the slot empty.
+Load the machine first. Choose **Load module** in the OSD and select a raw 16,384-byte module with a `.vsm` or `.bin` extension. This restarts the unit with the module connected. After the prompt, press **0** or the **#** key on the panel. Reset keeps the module. Loading any preset ejects it. A module for another language may give unexpected results. The 1978 US firmware can produce gibberish if you press Module Select with the slot empty.
 
 The serial bus tests use synthetic module data. Actual cartridges and the Italian SuperModulo still need testing.
 
 ### Firmware status
 
-**LOAD ROM** means the core is waiting for firmware. Use **Load firmware** to select a packed BIN. Modified BINs load directly. The FPGA runs the selected machine without checking the file size or checksum. If it fails to boot, check **Machine** and reload the BIN.
+**LOAD ROM** means the core is waiting for a complete preset. Choose **Load machine** and select a `.sns` file. If you only see a display on black after boot, repack the preset with a valid panel.
 
 **Display → All segments** lights all connected grids for a display check.

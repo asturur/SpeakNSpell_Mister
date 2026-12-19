@@ -30,7 +30,7 @@ for model in snspellua snspelluk snspell snspellub snspelluka snspellp \
 done
 ```
 
-Each run validates the MGL and panel, finds the machine number in the OSD menu, boots the selected machine, verifies the speech chip, changes the pending OSD setting, presses Go, powers off with F2, wakes with the pad and resets. The active machine must stay the same throughout. The test also checks for simultaneous CPU and speech chip drive on CTL at every system clock. It checks the first exercise on Read and Math and enters B on spelling units.
+Each run builds the same SNS preset used by **Load machine**, streams it into the board and panel memories, and checks panel activation, bank count, speech chip, keyboard mode and display. The firmware test presses Go, powers off with F2, wakes with the pad and resets. It checks for simultaneous CPU and speech chip drive on CTL at every system clock. It checks the first exercise on Read and Math and enters B on spelling units.
 
 The [testbench](../sim/firmware_tb.sv) records the board’s 8 kHz mono output for 64,000 samples on Read and Math and 49,000 samples on the spelling units. With `--mame`, the script schedules Go, Départ, Via or Listo one video frame ahead in MAME to select the same word.
 
@@ -79,9 +79,9 @@ The [artwork generator](../tools/panel_art.py) uses only the Python standard lib
 
 ## Loadable panel ROMs
 
-Use **Load panel** to try a different `.pnl` without restarting the game or changing the voice. Each file contains the artwork and the key outlines for selection and press feedback. Only one downloadable panel occupies FPGA memory. More panels take space only on the SD card.
+The [preset loader](../rtl/sns_loader.sv) routes the final 71,880 bytes of the [SNS image](../doc/CHIPS.md#mister-image) to the [panel memory](../rtl/panel_rom.sv). Only one panel occupies FPGA memory. Loading a new machine clears the previous artwork. To use different artwork, repack with `--panel`.
 
-The [panel loader](../rtl/panel_rom.sv) receives a 71,880-byte file in MiSTer slot 3. It checks sequential addresses, size, signature and reserved bits before switching to the new artwork at a frame boundary. Only the packaging tools check the trailing CRC32. Until a valid panel loads, the VFD remains visible on black and key feedback is hidden. Loading new firmware or starting a panel transfer clears the previous artwork. Slot 1 is reserved for firmware and slot 2 for an expansion module.
+The panel loader checks sequential addresses, size, signature and valid pixel bits. The host packer checks the trailing CRC32.
 
 | Byte offset | Size | Data |
 | ---: | ---: | --- |
@@ -106,11 +106,11 @@ Edit [panel_art.py](../tools/panel_art.py) for visual changes. Keep [panel_layou
 | Keyboard | (15, 99) | 290 × 104 | Ten columns and four rows of 29 × 26 cells |
 | First key cap | (17, 101) | 25 × 22 | Two-pixel inset in each cell |
 
-Regenerate with `python3 tools/panel_art.py` and run `./sim/test.sh`. Copy the updated `.pnl` from `panels/` to MiSTer and use **Load panel** to see it. All artwork, including `Grillo.pnl`, can be replaced without rebuilding the core. Changing the VFD stencils or RTL layout constants requires a new RBF. The [video test](../sim/video_tb.sv) independently checks the positions and cell sizes, so regenerating the assets cannot silently move the controls. Refresh the preview with the [render command](#rendering-a-frame).
+Regenerate with `python3 tools/panel_art.py` and run `./sim/test.sh`. Repack the preset, copy the new `.sns` file to MiSTer and choose **Load machine**. All artwork, including `Grillo.pnl`, can be replaced without rebuilding the core. Changing the VFD stencils or RTL layout constants requires a new RBF. The [video test](../sim/video_tb.sv) independently checks the positions and cell sizes, so regenerating the assets cannot silently move the controls. Refresh the preview with the [render command](#rendering-a-frame).
 
 ## Implementation
 
-[Machine selection](insstallation.md#choose-the-machine) uses OSD bits `[14:12]`. The loader latches the option on the first cycle of a firmware download. The machine determines how many speech banks are visible. The CPU starts as soon as the download ends. The board test uses a one-byte transfer to exercise this path, and the VSM test reads modified speech data through the serial pins.
+MiSTer sends **Load machine** (`FC0`) and `boot.rom` to slot 0. The board holds the CPU and speech chip in reset during the transfer. Slot 2 loads an expansion module. The [board test](../sim/grillo_tb.sv) covers loading during reset, switching across all eight machine IDs, bad headers, truncated transfers and module ejection. The [serial memory tests](../sim/vsm_tb.sv) use synthetic data.
 
 - [Board wiring](../rtl/grillo.sv) connects the [TMS0270](../rtl/tms0270/tms0270.sv), [keyboard](../rtl/grillo_keyboard.sv), power latch and [display](../rtl/vfd_video.sv). The eight-character displays leave grid R8 disconnected. Math uses columns 0, 2–5, 8 and 9 of the keyboard grid and scans On through R6. A 20 ms window accumulates the lit segments between filament pulses. Video is 320 × 224 at 60.01 Hz with optional line doubling.
 - [CD2801 / TMC0281 / TMC0281D](../rtl/tms51xx/tms51xx.sv) reads the [serial voice memory](../rtl/tms6100.sv) and outputs signed 8 kHz mono samples to both MiSTer audio channels. The [chip notes](../doc/CHIPS.md) describe the decoder, licenses, packed image and remaining limitations.

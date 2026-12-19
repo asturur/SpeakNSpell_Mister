@@ -1,4 +1,4 @@
-// MiSTer slot 3 writes the panel. The video port returns the
+// The preset loader writes the panel. The video port returns the
 // key mask after one clock and the corresponding RGB after two.
 module panel_rom (
 	input          download, clear, wr,

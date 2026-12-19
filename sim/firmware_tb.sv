@@ -3,7 +3,8 @@ import tms51xx_pkg::*;
 chip_t expected_chip;
 reg clk = 0, reset = 1, download = 0, wr = 0;
 reg cart_download = 0;
-reg [2:0] machine;
+wire panel_download, panel_enabled;
+wire [26:0] panel_addr;
 reg [10:0] ps2 = 0;
 reg [7:0] pad = 0;
 wire [5:0] focus;
@@ -20,14 +21,20 @@ grillo dut (
 	.clk(clk), .reset(reset), .pad(pad), .ps2_key(ps2),
 	.focus(focus), .pressed(), .powered(powered),
 	.eight_digits(eight_digits), .read_mode(read_mode), .spanish(spanish_mode), .digits(digits),
-	.machine(machine), .audio(audio),
+	.panel_download(panel_download), .panel_addr(panel_addr), .audio(audio),
 	.cart_download(cart_download), .download(download),
 	.wr(wr), .addr(addr), .data(data)
 );
 
+panel_rom panel (
+	.clk(clk), .download(panel_download), .clear(download && !panel_download),
+	.wr(wr), .addr(panel_addr), .data(data), .frame_start(1'b1),
+	.pixel_addr(17'd0), .enabled(panel_enabled), .cap(), .rgb()
+);
+
 integer fd, pcm, i;
 string path;
-reg [7:0] image [0:39295];
+reg [7:0] image [0:111192];
 integer samples = 0;
 integer transfers = 0;
 integer voice = 0;
@@ -71,8 +78,8 @@ task load;
 		end
 		download = 0;
 		repeat (3) @(negedge clk);
-		if (!dut.run || dut.speech.chip !== expected_chip ||
-		    dut.two_banks !== (size == 39296) || dut.math_mode !== math ||
+		if (!dut.run || !panel_enabled || dut.speech.chip !== expected_chip ||
+		    dut.two_banks !== (size == 111192) || dut.math_mode !== math ||
 		    spanish_mode !== spanish || read_mode !== reading || eight_digits !== (english || spanish || french))
 			$fatal(1, "Machine configuration at boot");
 		if (digits !== 0) $fatal(1, "Loader status persisted after boot");
@@ -158,8 +165,7 @@ initial begin : run_firmware
 		"snspellub": expected_chip = TMC0281D;
 		default: expected_chip = CD2801;
 	endcase
-	if (!$value$plusargs("machine=%d", machine)) $fatal(1, "expected +machine=...");
-	size = (us81 || uk81 || french || model == "snspellit") ? 22912 : 39296;
+	size = (us81 || uk81 || french || model == "snspellit") ? 94808 : 111192;
 	fd = $fopen(path, "rb");
 	if (fd == 0 || $fread(image, fd) != size) $fatal(1, "bad image");
 	$fclose(fd);
@@ -167,8 +173,6 @@ initial begin : run_firmware
 	repeat (8) @(negedge clk);
 	reset = 0;
 	load();
-	// A pending OSD choice must not affect playback, wake or OSD reset.
-	machine = math ? 3'd0 : 3'd4;
 	if ($test$plusargs("buco")) begin
 		record_buco();
 		disable run_firmware;
@@ -218,7 +222,8 @@ initial begin : run_firmware
 	repeat (8) @(negedge clk);
 	reset = 0;
 	repeat (clocks_ms(reading ? 1200 : 200)) @(negedge clk);
-	if (visible !== prompt) $fatal(1, "OSD reset");
+	if (visible !== prompt || !panel_enabled || dut.speech.chip !== expected_chip)
+		$fatal(1, "OSD reset");
 	$display("PASS machine selection, boot, start, %0d speech frames, PS/2 power off, pad wake and reset", frames);
 	$finish;
 end

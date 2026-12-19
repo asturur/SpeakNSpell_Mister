@@ -12,9 +12,10 @@ SpeakNSpell for MiSTer
 4. Merge the two folders inside SD into the root of your MiSTer SD card.
    Preserve any existing files for other cores. You can also copy the
    contents of SD to /media/fat/ over the network.
-5. On MiSTer open Other and select the machine by name. Its MGL loads the
-   core, the firmware and the matching artwork. Wait for the voice to finish
-   and press A on Go (Listo in Spanish) or use Y. X submits and B erases.
+5. Open Other > SpeakNSpell. To switch versions, choose Load machine
+   in the OSD and select an SNS file. MiSTer remembers your selection.
+   Wait for the voice to finish and press A on Go (Listo in Spanish)
+   or use Y. X submits and B erases.
 
 Which sets do I need?
 
@@ -41,27 +42,20 @@ If a model is missing, check its archive, parent and the setup messages.
 What goes on the card?
 
    _Other/SpeakNSpell.rbf             FPGA core
-   _Other/*.mgl                       Machine launchers
-   games/SpeakNSpell/*.bin            Packed firmware and speech
-   games/SpeakNSpell/*.pnl            Keyboard artwork
+   games/SpeakNSpell/*.sns            One complete preset per version
+   games/SpeakNSpell/boot.rom         First startup preset
 
-Every launcher loads a panel, including Grillo.pnl for Il Grillo Parlante.
-Launchers set Machine automatically on MiSTer Main builds with MGL option
-support. To switch manually, set Machine in the OSD first, choose Load
-firmware, then Load panel. The machine is set when the BIN loads.
+The helper chooses Il Grillo Parlante if available, then Speak & Spell
+US 1980, then the first complete set it finds. It keeps an existing
+boot.rom unless you specify a set. For example, to start with Read, run
 
-   Grillo           Italian
-   Dictee Magique   French
-   Speak n Spell    US and UK 1978, US and Japan 1980, US Patent
-   Spell US 1981    US 1981
-   Spell UK 1981    UK 1981
-   Speak n Spell ES Spanish prototype
-   Speak n Read     Read
-   Speak n Math     Math 1980, 1984 and US Patent
+   python3 tools/prepare_sd.py --default snread
 
-The display stays visible on black until a valid panel loads.
+A machine previously selected in the OSD takes priority over boot.rom.
+If the display says LOAD ROM, open Load machine and select a preset.
+Use Load module for an optional expansion cartridge.
 
-The original ZIPs stay on your computer. Keep the generated BINs private.
+Keep the generated SNS files and boot.rom private. They contain your ROMs.
 Original SpeakNSpell code is licensed under GNU GPL version 3 or later.
 See LICENSE for the full text and LICENSES/ for third-party notices.
 Source and credits at https://github.com/asturur/SpeakNSpell_Mister

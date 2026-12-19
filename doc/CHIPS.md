@@ -139,7 +139,17 @@ The family page gives 350 kHz as typical. The core divides the 640 kHz speech cl
 
 ### MiSTer image
 
-[The packer](../tools/pack_rom.py) selects parts by CRC32 across the set and its parent. The table shows the Italian image. The parent archive has the required output PLA under a different name. The instruction and output tables use first-column bit zero. The microinstruction table reverses its input lines and inverts active-low outputs with mask `43fc3`.
+[The packer](../tools/pack_rom.py) selects parts by CRC32 across a MAME set and its parent. The [loader](../rtl/sns_loader.sv) accepts the same byte stream for a named `.sns` preset or `boot.rom`. The FPGA checks framing and transfer length without a ROM checksum.
+
+| Byte offset | Contents |
+| --- | --- |
+| 0–3 | ASCII `SNS1` (format version 1) |
+| 4 | [Machine ID](../docs/insstallation.md#supported-models), 0–7 |
+| 5–15 | Reserved, written as zero |
+| 16 | Firmware, 22,912 bytes for IDs 0, 1, 6, 7 or 39,296 bytes for IDs 2–5 |
+| 22,928 or 39,312 | Complete 71,880-byte [SNP1 panel](../docs/simulation.md#loadable-panel-roms) |
+
+A preset totals 94,808 or 111,192 bytes. The following offsets are hexadecimal relative to the firmware section. The example uses the Italian set. The parent archive has the required output PLA under a different name. The instruction and output tables use first-column bit zero. The microinstruction table reverses its input lines and inverts active-low outputs with mask `43fc3`.
 
 | Offset | Content | Encoding |
 | --- | --- | --- |
@@ -152,7 +162,7 @@ The family page gives 350 kHz as typical. The core divides the 640 kHz speech cl
 
 ### Cyclone V synthesis
 
-Yosys 0.71 mapped the current `grillo` module to 1,334 flip-flops, 57 M10K blocks, 4 MLABs and no DSP multipliers. The voice memory uses 48 of the M10Ks. These figures exclude video and the MiSTer framework.
+Before the SNS loader change, Yosys 0.71 mapped the `grillo` module to 1,334 flip-flops, 57 M10K blocks, 4 MLABs and no DSP multipliers. The voice memory uses 48 of the M10Ks. These figures exclude video and the MiSTer framework.
 
 The [hosted Quartus 17.0.2 build of `2fff8c6`](https://github.com/asturur/SpeakNSpell_Mister/actions/runs/49763744859) with seed 1 used 9,762 of 41,910 ALMs and 1,420,510 of 5,662,720 block memory bits for the full system. Worst setup slack was +0.446 ns and worst hold slack was +0.243 ns. Quartus reported width warnings for unsized constants in the frame and lookup code. The table test checks the resulting ten-bit encodings.
 
